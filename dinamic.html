@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TorreScan – Sistema Biométrico</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<!-- Firebase SDK v9 (compat for ease of use) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+/* ========== CSS VARIABLES ========== */
+:root {
+  --bg-primary: #050a14;
+  --bg-secondary: #0a1528;
+  --bg-card: rgba(10,21,45,0.75);
+  --border: rgba(0,200,255,0.15);
+  --accent: #00c8ff;
+  --accent2: #0066ff;
+  --accent3: #7c3aed;
+  --text-primary: #e8f4ff;
+  --text-secondary: #7ea8c4;
+  --text-muted: #3d6070;
+  --green: #00ffaa;
+  --red: #ff3366;
+  --yellow: #ffc107;
+  --glass: rgba(10,21,45,0.6);
+  --shadow: 0 8px 40px rgba(0,200,255,0.08);
+}
+[data-theme="light"] {
+  --bg-primary: #f0f4ff;
+  --bg-secondary: #e4ecff;
+  --bg-card: rgba(255,255,255,0.75);
+  --border: rgba(0,100,255,0.18);
+  --accent: #0055cc;
+  --accent2: #0033aa;
+  --accent3: #6d28d9;
+  --text-primary: #0a1528;
+  --text-secondary: #2c4a7c;
+  --text-muted: #8099bb;
+  --green: #00aa66;
+  --red: #cc2244;
+  --yellow: #cc8800;
+  --glass: rgba(255,255,255,0.6);
+  --shadow: 0 8px 40px rgba(0,100,200,0.1);
+}
+
+/* ========== GLOBAL ========== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background 0.4s, color 0.4s;
+}
+
+/* ========== ANIMATED BACKGROUND ========== */
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+}
+.bg-grid::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: gridPan 40s linear infinite;
+}
+.bg-grid::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,100,255,0.12) 0%, transparent 70%),
+              radial-gradient(ellipse 40% 40% at 80% 80%, rgba(124,58,237,0.1) 0%, transparent 60%);
+}
+@keyframes gridPan {
+  0% { transform: translate(0,0); }
+  100% { transform: translate(48px, 48px); }
+}
+
+/* ========== GLASSMORPHISM CARD ========== */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+  transition: background 0.4s, border 0.4s;
+}
+.glass-hover { transition: transform 0.2s, box-shadow 0.2s; }
+.glass-hover:hover { transform: translateY(-2px); box-shadow: 0 16px 48px rgba(0,200,255,0.15); }
+
+/* ========== HEADER ========== */
+header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px;
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ========== FINGERPRINT LOGO SVG ANIMATION ========== */
+.fp-logo { position: relative; display: flex; align-items: center; gap: 12px; }
+.fp-svg { width: 44px; height: 44px; }
+.fp-svg .fp-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: drawLine 3s ease-in-out infinite;
+}
+.fp-svg .fp-line:nth-child(1) { stroke-dasharray: 60; stroke-dashoffset: 60; animation-delay: 0s; }
+.fp-svg .fp-line:nth-child(2) { stroke-dasharray: 80; stroke-dashoffset: 80; animation-delay: 0.2s; }
+.fp-svg .fp-line:nth-child(3) { stroke-dasharray: 100; stroke-dashoffset: 100; animation-delay: 0.4s; }
+.fp-svg .fp-line:nth-child(4) { stroke-dasharray: 120; stroke-dashoffset: 120; animation-delay: 0.6s; }
+.fp-svg .fp-line:nth-child(5) { stroke-dasharray: 100; stroke-dashoffset: 100; animation-delay: 0.8s; }
+.fp-svg .fp-line:nth-child(6) { stroke-dasharray: 80; stroke-dashoffset: 80; animation-delay: 1.0s; }
+.fp-svg .fp-line:nth-child(7) { stroke-dasharray: 60; stroke-dashoffset: 60; animation-delay: 1.2s; }
+.fp-svg .fp-line:nth-child(8) { stroke-dasharray: 40; stroke-dashoffset: 40; animation-delay: 1.4s; }
+@keyframes drawLine {
+  0%   { stroke-dashoffset: attr(stroke-dasharray); opacity: 0; }
+  10%  { opacity: 1; }
+  40%  { stroke-dashoffset: 0; opacity: 1; }
+  80%  { stroke-dashoffset: 0; opacity: 0.3; }
+  100% { stroke-dashoffset: attr(stroke-dasharray); opacity: 0; }
+}
+/* Fix: explicit animations per line with their own dasharray values */
+.fp-svg .fp-line:nth-child(1) { animation: draw60 3s ease-in-out 0s infinite; }
+.fp-svg .fp-line:nth-child(2) { animation: draw80 3s ease-in-out 0.2s infinite; }
+.fp-svg .fp-line:nth-child(3) { animation: draw100 3s ease-in-out 0.4s infinite; }
+.fp-svg .fp-line:nth-child(4) { animation: draw120 3s ease-in-out 0.6s infinite; }
+.fp-svg .fp-line:nth-child(5) { animation: draw100 3s ease-in-out 0.8s infinite; }
+.fp-svg .fp-line:nth-child(6) { animation: draw80 3s ease-in-out 1.0s infinite; }
+.fp-svg .fp-line:nth-child(7) { animation: draw60 3s ease-in-out 1.2s infinite; }
+.fp-svg .fp-line:nth-child(8) { animation: draw40 3s ease-in-out 1.4s infinite; }
+
+@keyframes draw40  { 0%,100%{stroke-dashoffset:40;opacity:0} 10%{opacity:1} 50%{stroke-dashoffset:0;opacity:1} 85%{stroke-dashoffset:0;opacity:0} }
+@keyframes draw60  { 0%,100%{stroke-dashoffset:60;opacity:0} 10%{opacity:1} 50%{stroke-dashoffset:0;opacity:1} 85%{stroke-dashoffset:0;opacity:0} }
+@keyframes draw80  { 0%,100%{stroke-dashoffset:80;opacity:0} 10%{opacity:1} 50%{stroke-dashoffset:0;opacity:1} 85%{stroke-dashoffset:0;opacity:0} }
+@keyframes draw100 { 0%,100%{stroke-dashoffset:100;opacity:0} 10%{opacity:1} 50%{stroke-dashoffset:0;opacity:1} 85%{stroke-dashoffset:0;opacity:0} }
+@keyframes draw120 { 0%,100%{stroke-dashoffset:120;opacity:0} 10%{opacity:1} 50%{stroke-dashoffset:0;opacity:1} 85%{stroke-dashoffset:0;opacity:0} }
+
+.logo-text {
+  font-family: 'Orbitron', monospace;
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+/* ========== HEARTBEAT ========== */
+.heartbeat-ring {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 0 rgba(0,255,170,0.5);
+  animation: pulse-green 2s ease-in-out infinite;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.heartbeat-ring.dead {
+  background: var(--red);
+  box-shadow: 0 0 0 0 rgba(255,51,102,0.5);
+  animation: pulse-red 2s ease-in-out infinite;
+}
+@keyframes pulse-green {
+  0%,100%{box-shadow:0 0 0 0 rgba(0,255,170,0.5)}
+  50%{box-shadow:0 0 0 8px rgba(0,255,170,0)}
+}
+@keyframes pulse-red {
+  0%,100%{box-shadow:0 0 0 0 rgba(255,51,102,0.5)}
+  50%{box-shadow:0 0 0 8px rgba(255,51,102,0)}
+}
+
+/* ========== CLOCK ========== */
+.clock {
+  font-family: 'Orbitron', monospace;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.1em;
+}
+
+/* ========== THEME TOGGLE ========== */
+.toggle-btn {
+  width: 44px; height: 24px; border-radius: 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  position: relative; cursor: pointer;
+  transition: background 0.3s;
+}
+.toggle-knob {
+  position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent);
+  transition: transform 0.3s;
+}
+[data-theme="light"] .toggle-knob { transform: translateX(20px); }
+
+/* ========== MAIN CONTENT ========== */
+main {
+  position: relative; z-index: 10;
+  padding: 80px 16px 100px;
+  max-width: 960px; margin: 0 auto;
+}
+
+/* ========== STAT CARDS ========== */
+.stat-card {
+  padding: 24px;
+  border-radius: 16px;
+  position: relative; overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute; top: -40%; right: -20%;
+  width: 120px; height: 120px; border-radius: 50%;
+  opacity: 0.08;
+}
+.stat-card.blue::before  { background: var(--accent2); }
+.stat-card.cyan::before  { background: var(--accent); }
+.stat-card.purple::before { background: var(--accent3); }
+.stat-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 2.25rem; font-weight: 900;
+  line-height: 1;
+}
+.stat-lbl { font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.1em; }
+.stat-icon { font-size: 1.6rem; }
+
+/* ========== BOTTOM NAV ========== */
+nav.bottom {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+  display: flex;
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  padding: 0;
+}
+.nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 10px 4px;
+  font-size: 0.65rem; font-weight: 500; letter-spacing: 0.05em;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+  border: none; background: transparent;
+  text-transform: uppercase;
+  gap: 4px;
+}
+.nav-btn svg { width: 20px; height: 20px; }
+.nav-btn.active {
+  color: var(--accent);
+  background: rgba(0,200,255,0.07);
+  border-top: 2px solid var(--accent);
+}
+.nav-btn:not(.active):hover { color: var(--text-secondary); }
+
+/* ========== TOAST ========== */
+.toast-container {
+  position: fixed; top: 72px; right: 16px; z-index: 200;
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  animation: slideInRight 0.35s ease, fadeOut 0.3s ease 3.7s forwards;
+  pointer-events: auto;
+  max-width: 320px;
+  backdrop-filter: blur(16px);
+}
+.toast.allow {
+  background: rgba(0,255,170,0.12);
+  border: 1px solid rgba(0,255,170,0.4);
+  color: var(--green);
+}
+.toast.deny {
+  background: rgba(255,51,102,0.12);
+  border: 1px solid rgba(255,51,102,0.4);
+  color: var(--red);
+}
+@keyframes slideInRight {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+@keyframes fadeOut {
+  to { opacity: 0; transform: translateX(120%); }
+}
+
+/* ========== TABLE ========== */
+.ts-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.ts-table th {
+  text-align: left; padding: 10px 12px;
+  font-family: 'Orbitron', monospace; font-size: 0.65rem; letter-spacing: 0.1em;
+  color: var(--text-muted); border-bottom: 1px solid var(--border);
+}
+.ts-table td {
+  padding: 10px 12px;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.ts-table tr:hover td { background: rgba(0,200,255,0.04); }
+.badge {
+  display: inline-block; padding: 2px 10px;
+  border-radius: 99px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em;
+}
+.badge.allow { background: rgba(0,255,170,0.15); color: var(--green); border: 1px solid rgba(0,255,170,0.3); }
+.badge.deny  { background: rgba(255,51,102,0.15); color: var(--red); border: 1px solid rgba(255,51,102,0.3); }
+
+/* ========== INPUT / SEARCH ========== */
+.ts-input {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border 0.2s;
+  width: 100%;
+}
+.ts-input:focus { border-color: var(--accent); }
+.ts-input::placeholder { color: var(--text-muted); }
+
+/* ========== BTN ========== */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent3));
+  color: #fff; font-size: 0.8rem; font-weight: 600;
+  padding: 8px 16px; border-radius: 10px; border: none;
+  cursor: pointer; letter-spacing: 0.05em;
+  transition: opacity 0.2s, transform 0.1s;
+}
+.btn-primary:hover { opacity: 0.9; transform: scale(1.02); }
+.btn-primary:active { transform: scale(0.98); }
+.btn-outline {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent;
+  color: var(--accent); font-size: 0.8rem; font-weight: 600;
+  padding: 8px 16px; border-radius: 10px;
+  border: 1px solid var(--accent);
+  cursor: pointer; letter-spacing: 0.05em;
+  transition: background 0.2s;
+}
+.btn-outline:hover { background: rgba(0,200,255,0.08); }
+
+/* ========== LAST ACCESS CARD ========== */
+.access-detail {
+  display: grid; gap: 8px;
+}
+.detail-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.detail-label { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.detail-value { font-weight: 500; font-size: 0.9rem; }
+
+/* ========== FLOW DIAGRAM ========== */
+.flow-step {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  flex: 1;
+}
+.flow-box {
+  font-size: 0.65rem; text-align: center; padding: 6px 8px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-secondary);
+  min-width: 64px;
+}
+.flow-arrow { color: var(--accent); font-size: 0.7rem; }
+.flow-connector {
+  height: 1px; flex: 1; background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  align-self: center; min-width: 12px;
+}
+
+/* ========== CONFIDENCE BAR ========== */
+.conf-bar {
+  height: 6px; border-radius: 3px;
+  background: var(--bg-secondary); overflow: hidden;
+}
+.conf-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent2), var(--green));
+  transition: width 0.6s ease;
+}
+
+/* ========== VIEW TRANSITIONS ========== */
+.view { display: none; animation: fadeIn 0.3s ease; }
+.view.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+/* ========== SECTION TITLE ========== */
+.sec-title {
+  font-family: 'Orbitron', monospace; font-size: 0.75rem;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 16px;
+}
+.sec-title span { color: var(--accent); }
+
+/* ========== SCROLLBAR ========== */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ========== LOADER ========== */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ========== GLOW ACCENTS ========== */
+.glow { text-shadow: 0 0 20px var(--accent); }
+.glow-box { box-shadow: 0 0 20px rgba(0,200,255,0.2), inset 0 0 20px rgba(0,200,255,0.05); }
+</style>
+</head>
+<body>
+
+<!-- ========== ANIMATED BG ========== -->
+<div class="bg-grid"></div>
+
+<!-- ========== TOAST CONTAINER ========== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ========== HEADER ========== -->
+<header>
+  <div class="fp-logo">
+    <!-- Fingerprint SVG -->
+    <svg class="fp-svg" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+      <!-- Arc lines simulating fingerprint ridges -->
+      <path class="fp-line" stroke-dasharray="60"  d="M22 36 C10 36 4 28 4 22 C4 10 12 5 22 5 C32 5 40 10 40 22" />
+      <path class="fp-line" stroke-dasharray="80"  d="M22 32 C13 32 8 26 8 22 C8 14 14 9 22 9 C30 9 36 14 36 22" />
+      <path class="fp-line" stroke-dasharray="100" d="M22 28 C15 28 12 24 12 22 C12 17 16 13 22 13 C28 13 32 17 32 22" />
+      <path class="fp-line" stroke-dasharray="120" d="M22 24 C18 24 16 22 16 22 C16 19 18 17 22 17 C26 17 28 19 28 22" />
+      <path class="fp-line" stroke-dasharray="100" d="M22 39 C8 39 2 30 2 22 C2 9 11 2 22 2 C33 2 42 9 42 22" />
+      <path class="fp-line" stroke-dasharray="80"  d="M14 38 C8 35 4 30 4 25" />
+      <path class="fp-line" stroke-dasharray="60"  d="M30 38 C36 35 40 30 40 25" />
+      <path class="fp-line" stroke-dasharray="40"  d="M22 20 C21 20 20 21 20 22 C20 23 21 24 22 24" />
+    </svg>
+    <div>
+      <div class="logo-text">TorreScan</div>
+      <div style="font-size:0.6rem;color:var(--text-muted);letter-spacing:0.08em">SISTEMA BIOMÉTRICO v2.1</div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:16px;">
+    <!-- Heartbeat indicator -->
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div class="heartbeat-ring" id="hbRing"></div>
+      <span id="hbLabel" style="font-size:0.7rem;color:var(--text-muted)">Sin señal</span>
+    </div>
+
+    <!-- Digital Clock -->
+    <div class="clock" id="clockDisplay">00:00:00</div>
+
+    <!-- Theme Toggle -->
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span style="font-size:0.7rem;color:var(--text-muted)">☾</span>
+      <div class="toggle-btn" id="themeToggle" onclick="toggleTheme()">
+        <div class="toggle-knob"></div>
+      </div>
+      <span style="font-size:0.7rem;color:var(--text-muted)">☀</span>
+    </div>
+  </div>
+</header>
+
+<!-- ========== MAIN ========== -->
+<main>
+
+  <!-- ======= PANEL PRINCIPAL ======= -->
+  <div class="view active" id="view-panel">
+    <p class="sec-title">Panel <span>Principal</span></p>
+
+    <!-- Stats row -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+      <div class="glass stat-card blue glass-hover">
+        <div class="stat-icon">👤</div>
+        <div class="stat-val" id="statUsers" style="color:var(--accent2)">—</div>
+        <div class="stat-lbl">Usuarios Registrados</div>
+      </div>
+      <div class="glass stat-card cyan glass-hover">
+        <div class="stat-icon">✅</div>
+        <div class="stat-val" id="statToday" style="color:var(--green)">—</div>
+        <div class="stat-lbl">Entradas Hoy</div>
+      </div>
+      <div class="glass stat-card purple glass-hover">
+        <div class="stat-icon">📅</div>
+        <div class="stat-val" id="statMonth" style="color:var(--accent3)">—</div>
+        <div class="stat-lbl">Entradas en el Mes</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="glass" style="padding:20px;margin-bottom:20px;">
+      <p class="sec-title">Frecuencia de entradas <span>por hora</span></p>
+      <div style="position:relative;height:200px;">
+        <canvas id="hourChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Last Access + Flow Diagram -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <!-- Last Access Card -->
+      <div class="glass" style="padding:20px;">
+        <p class="sec-title">Último <span>Acceso</span></p>
+        <div class="access-detail" id="lastAccessDetail">
+          <div style="text-align:center;color:var(--text-muted);padding:20px;">
+            <div class="spinner" style="margin:0 auto 8px;"></div>
+            Esperando datos...
+          </div>
+        </div>
+      </div>
+
+      <!-- System Flow Diagram -->
+      <div class="glass" style="padding:20px;">
+        <p class="sec-title">Diagrama de <span>Flujo</span></p>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:8px;">
+          <div class="flow-box" style="border-color:var(--accent);color:var(--accent);">ESP32 + AS608</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-box">Captura Huella</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-box">Verifica BD Local</div>
+          <div class="flow-arrow">↓</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <div class="flow-box" style="border-color:var(--green);color:var(--green);">✓ Permitido</div>
+            <div style="color:var(--text-muted);font-size:0.7rem;">/</div>
+            <div class="flow-box" style="border-color:var(--red);color:var(--red);">✗ Denegado</div>
+          </div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-box">Log SD + Firebase</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-box" style="border-color:var(--accent2);color:var(--accent2);">Dashboard Web</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= LISTA USUARIOS ======= -->
+  <div class="view" id="view-users">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <p class="sec-title" style="margin:0">Lista de <span>Usuarios</span></p>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-primary" onclick="exportCSV('users')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Exportar CSV
+        </button>
+        <button class="btn-outline" onclick="printReport('users')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Imprimir PDF
+        </button>
+      </div>
+    </div>
+    <div class="glass" style="padding:16px;margin-bottom:12px;">
+      <input class="ts-input" id="searchUsers" placeholder="🔍  Buscar por nombre, CI..." oninput="filterTable('users')" />
+    </div>
+    <div class="glass" style="overflow-x:auto;">
+      <table class="ts-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Nombre</th><th>CI</th><th>Correo</th><th>Teléfono</th><th>Dispositivo</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyUsers"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ======= ACCESOS PERMITIDOS ======= -->
+  <div class="view" id="view-allow">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <p class="sec-title" style="margin:0">Accesos <span style="color:var(--green)">Permitidos</span></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="date" class="ts-input" id="filterAllowDate" style="width:150px;" oninput="filterTable('allow')"/>
+        <button class="btn-primary" onclick="exportCSV('allow')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          CSV
+        </button>
+        <button class="btn-outline" onclick="printReport('allow')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          PDF
+        </button>
+      </div>
+    </div>
+    <div class="glass" style="padding:16px;margin-bottom:12px;">
+      <input class="ts-input" id="searchAllow" placeholder="🔍  Buscar..." oninput="filterTable('allow')"/>
+    </div>
+    <div class="glass" style="overflow-x:auto;">
+      <table class="ts-table">
+        <thead>
+          <tr><th>Fecha/Hora</th><th>ID</th><th>Nombre</th><th>CI</th><th>Confianza</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="tbodyAllow"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ======= ACCESOS DENEGADOS ======= -->
+  <div class="view" id="view-deny">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <p class="sec-title" style="margin:0">Accesos <span style="color:var(--red)">Denegados</span></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="date" class="ts-input" id="filterDenyDate" style="width:150px;" oninput="filterTable('deny')"/>
+        <button class="btn-primary" onclick="exportCSV('deny')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          CSV
+        </button>
+        <button class="btn-outline" onclick="printReport('deny')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          PDF
+        </button>
+      </div>
+    </div>
+    <div class="glass" style="padding:16px;margin-bottom:12px;">
+      <input class="ts-input" id="searchDeny" placeholder="🔍  Buscar..." oninput="filterTable('deny')"/>
+    </div>
+    <div class="glass" style="overflow-x:auto;">
+      <table class="ts-table">
+        <thead>
+          <tr><th>Fecha/Hora</th><th>ID</th><th>Nombre</th><th>CI</th><th>Confianza</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="tbodyDeny"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- ========== BOTTOM NAV ========== -->
+<nav class="bottom">
+  <button class="nav-btn active" id="nav-panel" onclick="showView('panel')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+    Panel
+  </button>
+  <button class="nav-btn" id="nav-users" onclick="showView('users')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+      <circle cx="9" cy="7" r="4"/>
+      <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+    </svg>
+    Usuarios
+  </button>
+  <button class="nav-btn" id="nav-allow" onclick="showView('allow')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+      <polyline points="22 4 12 14.01 9 11.01"/>
+    </svg>
+    Permitidos
+  </button>
+  <button class="nav-btn" id="nav-deny" onclick="showView('deny')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="15" y1="9" x2="9" y2="15"/>
+      <line x1="9" y1="9" x2="15" y2="15"/>
+    </svg>
+    Denegados
+  </button>
+</nav>
+
+<!-- ========== JAVASCRIPT ========== -->
+<script>
+// ============================================================
+//  FIREBASE CONFIG
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyD9zbqKpiB-XWxkPDCxgHEKlZIIEqPdWqw",
+  databaseURL: "https://aristarco-biometric-default-rtdb.firebaseio.com",
+  projectId: "aristarco-biometric"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ============================================================
+//  STATE
+// ============================================================
+let allAccesos = [];    // todos los registros de /accesos
+let lastStatusTs = 0;  // timestamp del último latido del ESP32
+let hourChart = null;
+let prevLastKey = null; // para detectar nuevos registros
+
+// ============================================================
+//  CLOCK
+// ============================================================
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clockDisplay').textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ============================================================
+//  HEARTBEAT CHECK
+// ============================================================
+function updateHeartbeat() {
+  const now = Date.now();
+  const hbRing  = document.getElementById('hbRing');
+  const hbLabel = document.getElementById('hbLabel');
+  if (lastStatusTs && (now - lastStatusTs) < 60000) {
+    hbRing.classList.remove('dead');
+    hbLabel.textContent = 'ESP32 Online';
+    hbLabel.style.color = 'var(--green)';
+  } else {
+    hbRing.classList.add('dead');
+    hbLabel.textContent = lastStatusTs ? 'Sin señal' : 'Sin señal';
+    hbLabel.style.color = 'var(--red)';
+  }
+}
+setInterval(updateHeartbeat, 5000);
+
+// Listen to /status for heartbeat
+db.ref('status').on('value', snap => {
+  const data = snap.val();
+  if (data) {
+    // Accept a numeric timestamp or an object with a "ts" field
+    if (typeof data === 'number') lastStatusTs = data;
+    else if (data.ts) lastStatusTs = data.ts;
+    else lastStatusTs = Date.now(); // fallback: node exists = alive
+    updateHeartbeat();
+  }
+});
+
+// ============================================================
+//  THEME TOGGLE
+// ============================================================
+function toggleTheme() {
+  const html = document.documentElement;
+  const current = html.getAttribute('data-theme');
+  html.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+  // Re-draw chart with new colors
+  if (hourChart) {
+    setTimeout(rebuildChart, 50);
+  }
+}
+
+// ============================================================
+//  NAVIGATION
+// ============================================================
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+function showToast(msg, type) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icon = type === 'allow' ? '✅' : '🚫';
+  toast.innerHTML = `<span style="font-size:1.1rem;">${icon}</span><span>${msg}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 4200);
+}
+
+// ============================================================
+//  FIREBASE LISTENER - /accesos
+// ============================================================
+db.ref('accesos').on('value', snap => {
+  const raw = snap.val() || {};
+  const entries = Object.entries(raw).map(([k, v]) => ({ _key: k, ...v }));
+  // Sort by timestamp_ms descending
+  entries.sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0));
+
+  // Detect NEW top entry → toast
+  if (entries.length > 0) {
+    const topKey = entries[0]._key;
+    if (prevLastKey && topKey !== prevLastKey) {
+      const rec = entries[0];
+      const who = rec.nombre && rec.nombre !== 'DESCONOCIDO' ? rec.nombre : `ID #${rec.userId}`;
+      showToast(
+        `${rec.estado === 'PERMITIDO' ? 'Acceso permitido' : 'Acceso denegado'}: ${who}`,
+        rec.estado === 'PERMITIDO' ? 'allow' : 'deny'
+      );
+    }
+    prevLastKey = topKey;
+  }
+
+  allAccesos = entries;
+
+  updateStats();
+  updateLastAccess();
+  rebuildChart();
+  rebuildTables();
+});
+
+// ============================================================
+//  STATS
+// ============================================================
+function updateStats() {
+  const today = new Date();
+  const todayStr = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
+  const monthStr = `${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
+
+  const allowed = allAccesos.filter(a => a.estado === 'PERMITIDO');
+  const todayCount  = allowed.filter(a => a.timestamp && a.timestamp.startsWith(todayStr)).length;
+  const monthCount  = allowed.filter(a => a.timestamp && a.timestamp.includes(`/${monthStr.split('/')[0]}/${monthStr.split('/')[1]}`)).length;
+
+  // Unique users
+  const userIds = new Set(allAccesos.filter(a => a.estado === 'PERMITIDO').map(a => a.userId));
+
+  document.getElementById('statUsers').textContent = userIds.size;
+  document.getElementById('statToday').textContent = todayCount;
+  document.getElementById('statMonth').textContent = monthCount;
+}
+
+// ============================================================
+//  LAST ACCESS CARD
+// ============================================================
+function updateLastAccess() {
+  const el = document.getElementById('lastAccessDetail');
+  if (!allAccesos.length) {
+    el.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:20px;">Sin registros aún.</div>`;
+    return;
+  }
+  const r = allAccesos[0];
+  const isAllow = r.estado === 'PERMITIDO';
+  const conf = r.confianza || 0;
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+      <span class="badge ${isAllow ? 'allow' : 'deny'}">${r.estado || '—'}</span>
+      <span style="font-size:0.7rem;color:var(--text-muted);">${r.timestamp || ''}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">ID</span>
+      <span class="detail-value">#${r.userId !== undefined ? r.userId : '—'}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Nombre</span>
+      <span class="detail-value">${r.nombre || '—'}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">CI</span>
+      <span class="detail-value">${r.ci || '—'}</span>
+    </div>
+    <div class="detail-row" style="border:none;">
+      <span class="detail-label">Confianza</span>
+      <span class="detail-value">${conf}</span>
+    </div>
+    <div class="conf-bar" style="margin-top:4px;">
+      <div class="conf-fill" style="width:${Math.min(conf,100)}%;"></div>
+    </div>
+    <div style="margin-top:8px;font-size:0.7rem;color:var(--text-muted);">
+      Dispositivo: ${r.dispositivo || '—'}
+    </div>
+  `;
+}
+
+// ============================================================
+//  CHART
+// ============================================================
+function rebuildChart() {
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  const labelColor = isDark ? '#7ea8c4' : '#2c4a7c';
+  const gridColor  = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
+
+  const hourCounts = new Array(24).fill(0);
+  allAccesos.filter(a => a.estado === 'PERMITIDO').forEach(a => {
+    if (a.timestamp) {
+      // timestamp format: "DD/MM/YYYY HH:MM:SS"
+      const parts = a.timestamp.split(' ');
+      if (parts[1]) {
+        const h = parseInt(parts[1].split(':')[0]);
+        if (!isNaN(h)) hourCounts[h]++;
+      }
+    }
+  });
+
+  const ctx = document.getElementById('hourChart').getContext('2d');
+  if (hourChart) hourChart.destroy();
+
+  hourChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: Array.from({length:24}, (_,i) => `${String(i).padStart(2,'0')}h`),
+      datasets: [{
+        label: 'Entradas',
+        data: hourCounts,
+        backgroundColor: ctx => {
+          const grad = ctx.chart.ctx.createLinearGradient(0,0,0,200);
+          grad.addColorStop(0, 'rgba(0,200,255,0.8)');
+          grad.addColorStop(1, 'rgba(0,102,255,0.3)');
+          return grad;
+        },
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: 'rgba(10,21,45,0.9)',
+        titleColor: '#00c8ff', bodyColor: '#e8f4ff',
+        borderColor: 'rgba(0,200,255,0.3)', borderWidth: 1,
+      }},
+      scales: {
+        x: { ticks: { color: labelColor, font: { size: 9 } }, grid: { color: gridColor }, border: { display: false } },
+        y: { ticks: { color: labelColor, font: { size: 10 } }, grid: { color: gridColor }, border: { display: false }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+// ============================================================
+//  TABLES
+// ============================================================
+function rebuildTables() {
+  // Users table — unique users from allowed entries
+  const userMap = {};
+  allAccesos.filter(a => a.estado === 'PERMITIDO').forEach(a => {
+    if (!(a.userId in userMap)) userMap[a.userId] = a;
+  });
+  const users = Object.values(userMap);
+  renderUsersTable(users);
+
+  // Allow / Deny
+  renderAccessTable('tbodyAllow', allAccesos.filter(a => a.estado === 'PERMITIDO'), 'allow');
+  renderAccessTable('tbodyDeny',  allAccesos.filter(a => a.estado === 'DENEGADO'),  'deny');
+}
+
+function renderUsersTable(data) {
+  const tbody = document.getElementById('tbodyUsers');
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Sin usuarios registrados</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(u => `
+    <tr>
+      <td><span style="font-family:'Orbitron',monospace;color:var(--accent);font-size:0.8rem;">#${u.userId}</span></td>
+      <td>${u.nombre || '—'}</td>
+      <td>${u.ci || '—'}</td>
+      <td>${u.correo || '—'}</td>
+      <td>${u.telefono || '—'}</td>
+      <td><span style="font-size:0.72rem;color:var(--text-muted);">${u.dispositivo || '—'}</span></td>
+    </tr>
+  `).join('');
+}
+
+function renderAccessTable(tbodyId, data, type) {
+  const tbody = document.getElementById(tbodyId);
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Sin registros</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td style="white-space:nowrap;font-size:0.8rem;">${r.timestamp || '—'}</td>
+      <td><span style="font-family:'Orbitron',monospace;color:var(--accent);font-size:0.8rem;">#${r.userId !== undefined ? r.userId : '—'}</span></td>
+      <td>${r.nombre || '—'}</td>
+      <td>${r.ci || '—'}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span>${r.confianza || 0}</span>
+          <div class="conf-bar" style="width:50px;">
+            <div class="conf-fill" style="width:${Math.min(r.confianza||0,100)}%;"></div>
+          </div>
+        </div>
+      </td>
+      <td><span class="badge ${type}">${r.estado || '—'}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ============================================================
+//  FILTER TABLES
+// ============================================================
+function filterTable(type) {
+  if (type === 'users') {
+    const q = document.getElementById('searchUsers').value.toLowerCase();
+    const userMap = {};
+    allAccesos.filter(a => a.estado === 'PERMITIDO').forEach(a => {
+      if (!(a.userId in userMap)) userMap[a.userId] = a;
+    });
+    const filtered = Object.values(userMap).filter(u =>
+      (u.nombre || '').toLowerCase().includes(q) ||
+      (u.ci || '').toLowerCase().includes(q) ||
+      (u.correo || '').toLowerCase().includes(q)
+    );
+    renderUsersTable(filtered);
+    return;
+  }
+
+  const isAllow = type === 'allow';
+  const searchEl = document.getElementById(isAllow ? 'searchAllow' : 'searchDeny');
+  const dateEl   = document.getElementById(isAllow ? 'filterAllowDate' : 'filterDenyDate');
+  const q  = (searchEl?.value || '').toLowerCase();
+  const dt = dateEl?.value || '';
+
+  let data = allAccesos.filter(a => a.estado === (isAllow ? 'PERMITIDO' : 'DENEGADO'));
+
+  if (q) {
+    data = data.filter(r =>
+      (r.nombre || '').toLowerCase().includes(q) ||
+      (r.ci || '').toLowerCase().includes(q) ||
+      String(r.userId).includes(q)
+    );
+  }
+  if (dt) {
+    // dt is YYYY-MM-DD, timestamp is DD/MM/YYYY HH:MM:SS
+    const [y,m,d] = dt.split('-');
+    const prefix = `${d}/${m}/${y}`;
+    data = data.filter(r => (r.timestamp || '').startsWith(prefix));
+  }
+
+  renderAccessTable(isAllow ? 'tbodyAllow' : 'tbodyDeny', data, type);
+}
+
+// ============================================================
+//  EXPORT CSV
+// ============================================================
+function exportCSV(type) {
+  let data, headers, filename;
+
+  if (type === 'users') {
+    const userMap = {};
+    allAccesos.filter(a => a.estado === 'PERMITIDO').forEach(a => {
+      if (!(a.userId in userMap)) userMap[a.userId] = a;
+    });
+    data = Object.values(userMap);
+    headers = ['ID','Nombre','CI','Correo','Teléfono','Dispositivo'];
+    filename = 'torrescan_usuarios.csv';
+  } else {
+    const isAllow = type === 'allow';
+    data = allAccesos.filter(a => a.estado === (isAllow ? 'PERMITIDO' : 'DENEGADO'));
+    headers = ['Fecha/Hora','ID','Nombre','CI','Confianza','Estado'];
+    filename = isAllow ? 'torrescan_permitidos.csv' : 'torrescan_denegados.csv';
+  }
+
+  const escape = v => `"${String(v || '').replace(/"/g,'""')}"`;
+
+  let csv = headers.map(escape).join(',') + '\n';
+
+  if (type === 'users') {
+    csv += data.map(u =>
+      [u.userId, u.nombre, u.ci, u.correo, u.telefono, u.dispositivo].map(escape).join(',')
+    ).join('\n');
+  } else {
+    csv += data.map(r =>
+      [r.timestamp, r.userId, r.nombre, r.ci, r.confianza, r.estado].map(escape).join(',')
+    ).join('\n');
+  }
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+//  PRINT PDF
+// ============================================================
+function printReport(type) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+
+  // Header
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(18);
+  doc.setTextColor(0, 100, 200);
+  doc.text('TorreScan – Sistema Biométrico', 14, 18);
+
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(10);
+  doc.setTextColor(80,80,80);
+  const now = new Date().toLocaleString('es-BO');
+  doc.text(`Reporte generado: ${now}`, 14, 26);
+
+  let title, headers, rows;
+
+  if (type === 'users') {
+    const userMap = {};
+    allAccesos.filter(a => a.estado === 'PERMITIDO').forEach(a => {
+      if (!(a.userId in userMap)) userMap[a.userId] = a;
+    });
+    const data = Object.values(userMap);
+    title = 'Lista de Usuarios Registrados';
+    headers = [['ID','Nombre','CI','Correo','Teléfono','Dispositivo']];
+    rows = data.map(u => [u.userId, u.nombre||'—', u.ci||'—', u.correo||'—', u.telefono||'—', u.dispositivo||'—']);
+  } else {
+    const isAllow = type === 'allow';
+    const data = allAccesos.filter(a => a.estado === (isAllow ? 'PERMITIDO' : 'DENEGADO'));
+    title = isAllow ? 'Accesos Permitidos' : 'Accesos Denegados';
+    headers = [['Fecha/Hora','ID','Nombre','CI','Confianza','Estado']];
+    rows = data.map(r => [r.timestamp||'—', r.userId, r.nombre||'—', r.ci||'—', r.confianza||0, r.estado||'—']);
+  }
+
+  doc.setFontSize(13);
+  doc.setTextColor(0,0,0);
+  doc.setFont('helvetica','bold');
+  doc.text(title, 14, 34);
+
+  doc.autoTable({
+    head: headers, body: rows, startY: 38,
+    headStyles: { fillColor: [0,100,200], textColor: 255, fontStyle: 'bold', fontSize: 9 },
+    bodyStyles: { fontSize: 8, textColor: [30,30,30] },
+    alternateRowStyles: { fillColor: [240,246,255] },
+    styles: { cellPadding: 3 }
+  });
+
+  doc.save(`torrescan_${type}_${Date.now()}.pdf`);
+}
+
+// ============================================================
+//  INIT CHART (empty)
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  rebuildChart();
+});
+</script>
+</body>
+</html>
