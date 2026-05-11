@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>TorreScan | Control de Asistencia Biométrica</title>
+    <!-- Tailwind + Font Awesome + Chart.js + Librerías auxiliares -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <!-- Firebase Modular SDK v9+ -->
+    <script type="importmap">
+        {
+            "imports": {
+                "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+                "firebase/database": "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js"
+            }
+        }
+    </script>
+    <style>
+        /* Transiciones suaves para dark mode y tabs */
+        body {
+            transition: background-color 0.3s, color 0.2s;
+        }
+        .tab-active {
+            border-bottom: 2px solid #3b82f6;
+            color: #1e40af;
+            font-weight: 600;
+        }
+        .dark .tab-active {
+            border-bottom: 2px solid #60a5fa;
+            color: #bfdbfe;
+        }
+        .card-hover {
+            transition: transform 0.1s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+        }
+        /* Scroll suave */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-sans antialiased">
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+        <!-- Header con logo y controles -->
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-6 pb-3 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-fingerprint text-3xl text-blue-600 dark:text-blue-400"></i>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">TorreScan <span class="text-sm font-normal text-gray-500 dark:text-gray-400">Biometric Attendance</span></h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Control inteligente · Tiempo real</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- Indicador Firebase -->
+                <div id="firebaseStatus" class="flex items-center gap-1 text-sm bg-green-100 dark:bg-green-900/30 px-2 py-1 rounded-full">
+                    <i class="fas fa-circle text-green-600 dark:text-green-400 text-[10px]"></i>
+                    <span class="hidden sm:inline">Firebase online</span>
+                </div>
+                <!-- Dark mode toggle -->
+                <button id="darkModeToggle" class="p-2 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition">
+                    <i class="fas fa-moon dark:hidden"></i>
+                    <i class="fas fa-sun hidden dark:inline"></i>
+                </button>
+                <!-- Botón login/logout -->
+                <div id="adminAuthArea">
+                    <button id="loginBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium shadow-sm transition">
+                        <i class="fas fa-user-shield mr-1"></i> Admin
+                    </button>
+                    <button id="logoutBtn" class="hidden bg-gray-500 hover:bg-gray-600 text-white px-4 py-1.5 rounded-lg text-sm font-medium">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Salir
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs Navegación -->
+        <div class="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700 mb-6 overflow-x-auto pb-1">
+            <button data-tab="dashboard" class="tab-btn px-5 py-2 font-medium text-sm rounded-t-lg transition">📊 Dashboard</button>
+            <button data-tab="gestion" class="tab-btn px-5 py-2 font-medium text-sm rounded-t-lg transition">👥 Gestión</button>
+            <button data-tab="reportes" class="tab-btn px-5 py-2 font-medium text-sm rounded-t-lg transition">📑 Reportes</button>
+            <button data-tab="patrones" class="tab-btn px-5 py-2 font-medium text-sm rounded-t-lg transition">📈 Patrones</button>
+            <button data-tab="bitacora" id="bitacoraTabBtn" class="tab-btn px-5 py-2 font-medium text-sm rounded-t-lg transition opacity-60 cursor-not-allowed" disabled>📝 Bitácora (Admin)</button>
+        </div>
+
+        <!-- Contenido de pestañas -->
+        <div id="dashboardPanel" class="tab-panel"></div>
+        <div id="gestionPanel" class="tab-panel hidden"></div>
+        <div id="reportesPanel" class="tab-panel hidden"></div>
+        <div id="patronesPanel" class="tab-panel hidden"></div>
+        <div id="bitacoraPanel" class="tab-panel hidden"></div>
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white dark:bg-gray-800 p-5 rounded-xl shadow-xl flex flex-col items-center">
+                <i class="fas fa-spinner fa-pulse text-3xl text-blue-600 mb-2"></i>
+                <p class="text-sm">Cargando datos en tiempo real...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login simple -->
+    <div id="loginModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 hidden">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 w-96 shadow-2xl">
+            <h3 class="text-xl font-bold mb-4 flex items-center gap-2"><i class="fas fa-lock"></i> Acceso Administrador</h3>
+            <input type="email" id="loginEmail" placeholder="Correo electrónico" class="w-full p-2 border rounded-lg dark:bg-gray-700 mb-3" value="admin@torrescan.edu">
+            <input type="password" id="loginPassword" placeholder="Contraseña" class="w-full p-2 border rounded-lg dark:bg-gray-700 mb-4">
+            <div class="flex justify-end gap-2">
+                <button id="closeModalBtn" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 rounded-lg">Cancelar</button>
+                <button id="confirmLoginBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Ingresar</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-3 text-center">Credenciales: admin@torrescan.edu / admin123</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "firebase/app";
+        import { getDatabase, ref, onValue, push, set, get, child } from "firebase/database";
+
+        // ---------- CONFIGURACIÓN FIREBASE ----------
+        const firebaseConfig = {
+            apiKey: "AIzaSyD9zbqKpiB-XWxkPDCxgHEKlZIIEqPdWqw",
+            authDomain: "aristarco-biometric.firebaseapp.com",
+            databaseURL: "https://aristarco-biometric-default-rtdb.firebaseio.com",
+            projectId: "aristarco-biometric",
+            storageBucket: "aristarco-biometric.firebasestorage.app"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // ---------- ESTADO GLOBAL ----------
+        let currentAdmin = false;         // sesión admin
+        let allUsers = [];                // { id, tipo, nombre, apellidos, carnet, telefono, materia, vivienda, etc }
+        let allAccesses = [];             // registros de asistencia
+        let allIncidencias = [];          // incidencias (incluye licencias)
+        let today = new Date();
+        let chartPie = null, chartBarras = null;
+        
+        // Zona horaria Bolivia UTC-4
+        const getTodayStart = () => {
+            const d = new Date();
+            d.setHours(0,0,0,0);
+            return d.getTime() - (4*60*60*1000); // ajuste UTC-4 (timestamp UTC)
+        };
+        const isSameDay = (timestampMs, baseDate = new Date()) => {
+            const d = new Date(timestampMs);
+            return d.getDate() === baseDate.getDate() && d.getMonth() === baseDate.getMonth() && d.getFullYear() === baseDate.getFullYear();
+        };
+
+        // Helper extraer apellido para ordenar estudiantes (toma última palabra o campo apellidos)
+        const getApellidoFromEstudiante = (est) => {
+            if (est.apellidos && est.apellidos.trim() !== "") return est.apellidos.trim().split(' ')[0];
+            let nombreCompleto = (est.nombre || "") + " " + (est.apellidos || "");
+            let partes = nombreCompleto.trim().split(/\s+/);
+            return partes.length > 1 ? partes[partes.length-1] : nombreCompleto;
+        };
+
+        // ---------- CARGAR DATOS DESDE FIREBASE + Inicializar usuarios demo ----------
+        async function seedDemoUsersIfEmpty() {
+            const dbRef = ref(db);
+            const snapshot = await get(child(dbRef, "usuarios"));
+            if (!snapshot.exists()) {
+                // Datos de ejemplo (maestros ids 1-2, estudiantes ids 16,17)
+                const demoUsers = {
+                    1: { id:1, tipo:"Maestro", nombre:"Juan Pérez", telefono:"71111111", materia:"Matemáticas", activo:true },
+                    2: { id:2, tipo:"Maestro", nombre:"María López", telefono:"72222222", materia:"Lenguaje", activo:true },
+                    16: { id:16, tipo:"Estudiante", nombre:"Carlos", apellidos:"Gómez Flores", carnet:"1234567", telefono:"79123456", vivienda:"Av. América", activo:true },
+                    17: { id:17, tipo:"Estudiante", nombre:"Ana", apellidos:"Mendoza Ríos", carnet:"7654321", telefono:"79876543", vivienda:"Calle Sucre", activo:true },
+                    18: { id:18, tipo:"Estudiante", nombre:"Luis", apellidos:"Fernández", carnet:"9876543", telefono:"77778888", vivienda:"Zona Sur", activo:true }
+                };
+                await set(ref(db, "usuarios"), demoUsers);
+                // Simular accesos de hoy para prueba
+                const now = Date.now();
+                const hoyInicio = getTodayStart();
+                const sampleAccess = [
+                    { userId:1, nombre:"Juan Pérez", tipo:"Maestro", estado:"ASISTIO", timestamp_ms: hoyInicio + 7*3600000, confianza:95 },
+                    { userId:2, nombre:"María López", tipo:"Maestro", estado:"ASISTIO", timestamp_ms: hoyInicio + 7*3600000+120000, confianza:92 },
+                    { userId:16, nombre:"Carlos", tipo:"Estudiante", estado:"ASISTIO", timestamp_ms: hoyInicio + 7*3600000+10*60000, confianza:88 },
+                    { userId:17, nombre:"Ana", tipo:"Estudiante", estado:"ASISTIO", timestamp_ms: hoyInicio + 8*3600000, confianza:91 }
+                ];
+                for(let acc of sampleAccess) {
+                    await push(ref(db, "accesos"), acc);
+                }
+                console.log("Demo data seeded.");
+            }
+        }
+
+        // Listeners en tiempo real
+        function attachRealtimeListeners() {
+            onValue(ref(db, "usuarios"), (snap) => {
+                if(snap.exists()) {
+                    const data = snap.val();
+                    allUsers = Object.values(data).filter(u => u && u.activo !== false);
+                } else allUsers = [];
+                renderAllPanels();
+            });
+            onValue(ref(db, "accesos"), (snap) => {
+                if(snap.exists()) {
+                    const data = snap.val();
+                    allAccesses = Object.values(data).filter(a => a && a.timestamp_ms);
+                } else allAccesses = [];
+                renderAllPanels();
+            });
+            onValue(ref(db, "incidencias"), (snap) => {
+                if(snap.exists()) {
+                    const data = snap.val();
+                    allIncidencias = Object.values(data).filter(inc => inc && inc.fecha);
+                } else allIncidencias = [];
+                renderAllPanels();
+                if(currentAdmin && document.querySelector('[data-tab="bitacora"]').classList.contains('tab-active')) renderBitacora();
+            });
+        }
+
+        // ---- Cálculo de estados de estudiantes HOY (incluye licencias) ----
+        function getEstadosHoy() {
+            const hoyInicio = getTodayStart();
+            const hoyFin = hoyInicio + 86400000;
+            // Obtener registros de hoy
+            const accesosHoy = allAccesses.filter(a => a.timestamp_ms >= hoyInicio && a.timestamp_ms < hoyFin);
+            const maestrosPresentes = accesosHoy.filter(a => a.tipo === "Maestro" && a.estado === "ASISTIO").sort((a,b)=>a.timestamp_ms - b.timestamp_ms);
+            let horaReferencia = 8 * 3600000 + hoyInicio; // 8:00 AM
+            if(maestrosPresentes.length > 0) {
+                horaReferencia = maestrosPresentes[0].timestamp_ms; // primer maestro
+            }
+            const umbralTardanza = horaReferencia + 15 * 60000;
+            
+            // incidencias de hoy tipo licencia
+            const licenciasHoy = allIncidencias.filter(inc => inc.tipo === "licencia" && inc.fecha === new Date().toISOString().slice(0,10));
+            const estudianteConLicencia = new Set(licenciasHoy.map(l => l.estudianteId));
+            
+            const estudiantes = allUsers.filter(u => u.tipo === "Estudiante");
+            const estados = {};
+            for(let est of estudiantes) {
+                const id = est.id;
+                if(estudianteConLicencia.has(id)) {
+                    estados[id] = "Licencia";
+                    continue;
+                }
+                const accesosEst = accesosHoy.filter(a => a.userId === id && a.estado === "ASISTIO");
+                if(accesosEst.length === 0) estados[id] = "Ausente";
+                else {
+                    const primerAcceso = Math.min(...accesosEst.map(a=>a.timestamp_ms));
+                    if(primerAcceso > umbralTardanza) estados[id] = "Atraso";
+                    else estados[id] = "Presente";
+                }
+            }
+            return estados;
+        }
+
+        // Dashboard lógica: total estudiantes, presentes, tardanzas, ausentes
+        function computeDashboardStats() {
+            const estados = getEstadosHoy();
+            const estudiantes = allUsers.filter(u => u.tipo === "Estudiante");
+            const total = estudiantes.length;
+            let presentes=0, tardanzas=0, ausentes=0;
+            estudiantes.forEach(e => {
+                const st = estados[e.id] || "Ausente";
+                if(st === "Presente") presentes++;
+                else if(st === "Atraso") tardanzas++;
+                else if(st === "Ausente") ausentes++;
+                // Licencia no se incluye en ausente/presente
+            });
+            const asistenciaTotal = presentes + tardanzas;
+            const tasa = total > 0 ? (asistenciaTotal / total) * 100 : 0;
+            // Ultimo registro (cualquier persona)
+            const todosRegistros = [...allAccesses].sort((a,b)=>b.timestamp_ms - a.timestamp_ms);
+            const ultimo = todosRegistros[0] || null;
+            return { total, presentes, tardanzas, ausentes, tasa, ultimo, totalExcluyeLicencia: total };
+        }
+
+        // Render del Dashboard: tarjetas + gráfico circular + reloj
+        function renderDashboard() {
+            const stats = computeDashboardStats();
+            const container = document.getElementById("dashboardPanel");
+            const html = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow card-hover"><i class="fas fa-users text-3xl text-blue-500"></i><p class="text-sm mt-2">Total Estudiantes</p><p class="text-3xl font-bold">${stats.total}</p></div>
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow card-hover"><i class="fas fa-check-circle text-3xl text-green-500"></i><p class="text-sm mt-2">Presentes Hoy</p><p class="text-3xl font-bold">${stats.presentes}</p></div>
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow card-hover"><i class="fas fa-clock text-3xl text-yellow-500"></i><p class="text-sm mt-2">Tardanzas Hoy</p><p class="text-3xl font-bold">${stats.tardanzas}</p></div>
+                    <div class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow card-hover"><i class="fas fa-user-slash text-3xl text-red-400"></i><p class="text-sm mt-2">Ausentes Hoy</p><p class="text-3xl font-bold">${stats.ausentes}</p></div>
+                </div>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow"><canvas id="pieChartAttendance" width="400" height="300"></canvas><p class="text-center text-sm mt-2">Tasa Asistencia: ${stats.tasa.toFixed(1)}%</p></div>
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow">
+                        <p class="font-semibold"><i class="far fa-clock"></i> Último registro</p>
+                        <p class="text-2xl font-mono mt-1" id="relojDigital">--:--:--</p>
+                        ${stats.ultimo ? `<p class="text-sm mt-2"><i class="fas fa-user-check"></i> ${stats.ultimo.nombre || "N/A"} - ${new Date(stats.ultimo.timestamp_ms).toLocaleTimeString()}</p>` : '<p class="text-sm mt-2">Sin registros recientes</p>'}
+                        <p class="text-xs text-gray-500 mt-3">Fuente: Firebase RTDB</p>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+            // gráfico circular (asistencia vs ausencia)
+            const ctx = document.getElementById('pieChartAttendance')?.getContext('2d');
+            if(ctx) {
+                const asistieron = stats.presentes + stats.tardanzas;
+                const ausentesReal = stats.ausentes;
+                if(chartPie) chartPie.destroy();
+                chartPie = new Chart(ctx, {
+                    type: 'pie',
+                    data: { labels: ['Asistieron (Presente/Tarde)', 'Ausentes'], datasets: [{ data: [asistieron, ausentesReal], backgroundColor: ['#3b82f6', '#ef4444'] }] }
+                });
+            }
+            // reloj digital
+            const updateClock = () => {
+                const now = new Date();
+                document.getElementById('relojDigital') && (document.getElementById('relojDigital').innerText = now.toLocaleTimeString('es-BO'));
+            };
+            if(window.clockInterval) clearInterval(window.clockInterval);
+            updateClock();
+            window.clockInterval = setInterval(updateClock, 1000);
+        }
+
+        // GESTIÓN (solo lectura)
+        function renderGestion() {
+            const maestros = allUsers.filter(u => u.tipo === "Maestro");
+            const estudiantes = allUsers.filter(u => u.tipo === "Estudiante");
+            const estadosHoy = getEstadosHoy();
+            estudiantes.sort((a,b) => getApellidoFromEstudiante(a).localeCompare(getApellidoFromEstudiante(b)));
+            const html = `
+                <div class="mb-8"><h2 class="text-xl font-bold mb-3">👨‍🏫 Maestros</h2><div class="overflow-x-auto"><table class="min-w-full bg-white dark:bg-gray-800 rounded-2xl shadow"><thead class="bg-gray-100 dark:bg-gray-700"><tr><th class="p-3">ID</th><th>Nombre</th><th>Materia</th><th>Estado Hoy</th></tr></thead><tbody>${maestros.map(m => `<tr><td class="p-3">M${m.id}</td><td>${m.nombre}</td><td>${m.materia || '-'}</td><td>${(allAccesses.some(a=>a.userId===m.id && isSameDay(a.timestamp_ms)) ? 'Presente' : 'Ausente')}</td></tr>`).join('')}</tbody></table></div></div>
+                <div><div class="flex justify-between items-center mb-3"><h2 class="text-xl font-bold">📚 Estudiantes</h2><input type="text" id="searchEstudiante" placeholder="Buscar por nombre o carnet..." class="border rounded-lg px-3 py-1 dark:bg-gray-700"></div><div class="overflow-x-auto"><table class="min-w-full bg-white dark:bg-gray-800 rounded-2xl shadow" id="tablaEstudiantes"><thead class="bg-gray-100 dark:bg-gray-700"><tr><th>Carnet</th><th>Nombre Completo</th><th>Padre/Tutor</th><th>Celular</th><th>Estado Hoy</th></tr></thead><tbody id="estudiantesTBody"></tbody></table></div></div>
+            `;
+            document.getElementById("gestionPanel").innerHTML = html;
+            const tbody = document.getElementById("estudiantesTBody");
+            const filterInput = document.getElementById("searchEstudiante");
+            const renderEst = () => {
+                const search = filterInput.value.toLowerCase();
+                const filtered = estudiantes.filter(e => e.nombre.toLowerCase().includes(search) || (e.carnet && e.carnet.includes(search)));
+                tbody.innerHTML = filtered.map(e => `<tr><td class="p-3">${e.carnet || '-'}</td><td>${e.nombre} ${e.apellidos || ''}</td><td>${e.telefono || '-'}</td><td>${e.telefono || '-'}</td><td class="font-semibold ${estadosHoy[e.id] === 'Licencia' ? 'text-purple-500' : (estadosHoy[e.id]==='Presente'?'text-green-600':'text-red-500')}">${estadosHoy[e.id] || 'Ausente'}</td></tr>`).join('');
+            };
+            renderEst();
+            filterInput.addEventListener('input', renderEst);
+        }
+
+        // REPORTES con filtros
+        function renderReportes() {
+            const estudiantes = allUsers.filter(u => u.tipo === "Estudiante");
+            const incidenciasLicencias = allIncidencias.filter(i => i.tipo === "licencia");
+            const accesosConEstado = allAccesses.map(acc => {
+                const fecha = new Date(acc.timestamp_ms).toISOString().slice(0,10);
+                let estado = acc.estado === "ASISTIO" ? (acc.tipo==="Estudiante" ? "Presente" : "Docente") : "Denegado";
+                return {...acc, fechaStr: fecha, displayEstado: estado};
+            });
+            const html = `<div class="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow"><div class="flex flex-wrap gap-4 mb-4"><input type="text" id="filtroEstudianteReporte" placeholder="Estudiante (nombre/carnet)" class="border p-2 rounded"><input type="date" id="fechaDesde"><input type="date" id="fechaHasta"><select id="estadoSelect"><option value="">Todos</option><option value="Presente">Presente</option><option value="Atraso">Atraso</option><option value="Ausente">Ausente</option><option value="Licencia">Licencia</option></select><button id="exportCSV" class="bg-green-600 text-white px-3 py-1 rounded">📎 CSV</button><button id="exportPDF" class="bg-red-600 text-white px-3 py-1 rounded">📄 PDF</button></div><div class="overflow-x-auto"><table id="reporteTable" class="min-w-full border"><thead><tr><th>Fecha/Hora</th><th>Estudiante</th><th>Carnet</th><th>Estado</th></tr></thead><tbody></tbody></table></div></div>`;
+            document.getElementById("reportesPanel").innerHTML = html;
+            const actualizarTabla = () => {
+                const search = document.getElementById("filtroEstudianteReporte").value.toLowerCase();
+                const desde = document.getElementById("fechaDesde").value;
+                const hasta = document.getElementById("fechaHasta").value;
+                const estadoFiltro = document.getElementById("estadoSelect").value;
+                let registros = [];
+                estudiantes.forEach(est => {
+                    const acc = allAccesses.filter(a => a.userId === est.id && a.estado==="ASISTIO");
+                    const tieneLicencia = incidenciasLicencias.some(l => l.estudianteId === est.id && l.fecha === new Date().toISOString().slice(0,10));
+                    acc.forEach(a => {
+                        const fechaA = new Date(a.timestamp_ms).toISOString().slice(0,10);
+                        if(desde && fechaA < desde) return;
+                        if(hasta && fechaA > hasta) return;
+                        let estadoFinal = "Presente";
+                        const horaUmbral = getUmbralTardanzaDia(a.timestamp_ms);
+                        if(a.timestamp_ms > horaUmbral) estadoFinal = "Atraso";
+                        if(tieneLicencia && fechaA === new Date().toISOString().slice(0,10)) estadoFinal = "Licencia";
+                        if(estadoFiltro && estadoFiltro !== estadoFinal) return;
+                        if(search && !est.nombre.toLowerCase().includes(search) && !(est.carnet||"").includes(search)) return;
+                        registros.push({ fecha: new Date(a.timestamp_ms).toLocaleString(), nombre: `${est.nombre} ${est.apellidos||''}`, carnet: est.carnet, estado: estadoFinal });
+                    });
+                    if(acc.length===0 && (!estadoFiltro || estadoFiltro==="Ausente") && (!search || est.nombre.toLowerCase().includes(search))){
+                        if(!desde && !hasta) registros.push({ fecha: "Sin registro", nombre: `${est.nombre} ${est.apellidos||''}`, carnet: est.carnet, estado: "Ausente" });
+                    }
+                });
+                const tbody = document.querySelector("#reporteTable tbody");
+                tbody.innerHTML = registros.map(r => `<tr><td class="p-2">${r.fecha}</td><td>${r.nombre}</td><td>${r.carnet}</td><td>${r.estado}</td></tr>`).join('');
+                window.reportData = registros;
+            };
+            document.getElementById("filtroEstudianteReporte").addEventListener('input', actualizarTabla);
+            document.getElementById("fechaDesde").addEventListener('change', actualizarTabla);
+            document.getElementById("fechaHasta").addEventListener('change', actualizarTabla);
+            document.getElementById("estadoSelect").addEventListener('change', actualizarTabla);
+            document.getElementById("exportCSV").addEventListener('click', () => exportToCSV(window.reportData));
+            document.getElementById("exportPDF").addEventListener('click', () => exportToPDF(window.reportData));
+            actualizarTabla();
+        }
+
+        function getUmbralTardanzaDia(timestamp) {
+            const diaInicio = new Date(timestamp); diaInicio.setHours(0,0,0,0);
+            const maestrosHoy = allAccesses.filter(a => a.tipo==="Maestro" && a.estado==="ASISTIO" && isSameDay(a.timestamp_ms, new Date(timestamp)));
+            if(maestrosHoy.length) return Math.min(...maestrosHoy.map(m=>m.timestamp_ms)) + 15*60000;
+            return diaInicio.getTime() + 8*3600000;
+        }
+
+        function exportToCSV(data) { if(!data) return; const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Reporte"); XLSX.writeFile(wb, "reporte_asistencia.xlsx"); }
+        async function exportToPDF(data) { const {jsPDF} = window.jspdf; const doc = new jsPDF(); doc.autoTable({ head: [["Fecha/Hora","Estudiante","Carnet","Estado"]], body: data.map(r=>[r.fecha,r.nombre,r.carnet,r.estado]) }); doc.save("reporte_asistencia.pdf"); }
+
+        // Patrones: tardanzas por día (gráfico de barras)
+        function renderPatrones() {
+            const container = document.getElementById("patronesPanel");
+            container.innerHTML = `<div class="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow"><h3 class="font-bold">Evolución de Tardanzas</h3><select id="periodoPatron" class="border p-1 my-3 dark:bg-gray-700"><option value="14">2 semanas</option><option value="30">1 mes</option><option value="180">6 meses</option></select><canvas id="chartPatrones" height="250"></canvas></div>`;
+            const updateChart = () => {
+                const dias = parseInt(document.getElementById("periodoPatron").value);
+                const hoy = new Date();
+                const dataMap = new Map();
+                for(let i=0; i<dias; i++) {
+                    const fecha = new Date(); fecha.setDate(hoy.getDate() - i);
+                    const fechaStr = fecha.toISOString().slice(0,10);
+                    dataMap.set(fechaStr, 0);
+                }
+                allAccesses.filter(a => a.tipo === "Estudiante" && a.estado === "ASISTIO").forEach(acc => {
+                    const fechaReg = new Date(acc.timestamp_ms).toISOString().slice(0,10);
+                    if(dataMap.has(fechaReg)) {
+                        const umbral = getUmbralTardanzaDia(acc.timestamp_ms);
+                        if(acc.timestamp_ms > umbral) dataMap.set(fechaReg, (dataMap.get(fechaReg) || 0) + 1);
+                    }
+                });
+                const labels = Array.from(dataMap.keys()).sort();
+                const values = labels.map(l => dataMap.get(l));
+                const ctx = document.getElementById('chartPatrones')?.getContext('2d');
+                if(chartBarras) chartBarras.destroy();
+                if(ctx) chartBarras = new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Cantidad de tardanzas', data: values, backgroundColor: '#f97316' }] } });
+            };
+            document.getElementById("periodoPatron").addEventListener('change', updateChart);
+            updateChart();
+        }
+        
+        // BITÁCORA (solo admin)
+        function renderBitacora() {
+            if(!currentAdmin) return;
+            const estudiantes = allUsers.filter(u=>u.tipo==="Estudiante");
+            const incidenciasList = allIncidencias.sort((a,b)=>b.timestamp - a.timestamp);
+            const html = `<div class="grid md:grid-cols-2 gap-6"><div class="bg-white dark:bg-gray-800 p-5 rounded-2xl"><h3 class="font-bold text-lg mb-3">📌 Nueva incidencia / Licencia</h3><select id="estudianteIncSelect" class="w-full p-2 border rounded mb-2"><option value="">Seleccione estudiante</option>${estudiantes.map(e=>`<option value="${e.id}">${e.nombre} ${e.apellidos||''} (${e.carnet})</option>`).join('')}</select><select id="tipoIncidencia" class="w-full p-2 border rounded mb-2"><option value="indisciplina">Indisciplina</option><option value="falta tarea">Falta tarea</option><option value="no expuso">No expuso</option><option value="baja nota">Baja nota</option><option value="licencia">📅 Licencia (ausencia justificada)</option><option value="uso celular">Uso de celular</option><option value="destaque positivo">Destaque positivo</option><option value="participacion activa">Participación activa</option></select><textarea id="obsIncidencia" placeholder="Observaciones (opcional)" class="w-full border p-2 rounded mb-2"></textarea><button id="guardarIncidenciaBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Guardar incidencia</button></div><div class="bg-white dark:bg-gray-800 p-5 rounded-2xl"><h3 class="font-bold text-lg mb-3">📜 Historial por estudiante</h3><select id="historialEstudianteSelect" class="w-full p-2 border rounded mb-2"><option value="">-- Ver historial --</option>${estudiantes.map(e=>`<option value="${e.id}">${e.nombre} ${e.apellidos||''}</option>`).join('')}</select><div id="historialIncidenciasList" class="max-h-80 overflow-y-auto text-sm space-y-2 mt-3"></div></div></div>`;
+            document.getElementById("bitacoraPanel").innerHTML = html;
+            document.getElementById("guardarIncidenciaBtn")?.addEventListener('click', async () => {
+                const estudianteId = parseInt(document.getElementById("estudianteIncSelect").value);
+                const tipo = document.getElementById("tipoIncidencia").value;
+                const obs = document.getElementById("obsIncidencia").value;
+                if(!estudianteId) return alert("Seleccione estudiante");
+                const nuevaInc = { estudianteId, tipo, observaciones: obs, fecha: new Date().toISOString().slice(0,10), timestamp: Date.now() };
+                await push(ref(db, "incidencias"), nuevaInc);
+                document.getElementById("obsIncidencia").value = "";
+                alert("Incidencia registrada");
+            });
+            const historialSelect = document.getElementById("historialEstudianteSelect");
+            historialSelect.addEventListener('change', (e) => {
+                const id = parseInt(e.target.value);
+                const incs = allIncidencias.filter(i=>i.estudianteId===id).sort((a,b)=>b.timestamp-a.timestamp);
+                const div = document.getElementById("historialIncidenciasList");
+                div.innerHTML = incs.map(inc=>`<div class="border-b pb-2"><span class="font-semibold">${inc.tipo}</span> <span class="text-xs">${inc.fecha}</span><p class="text-gray-600 dark:text-gray-300">${inc.observaciones || 'Sin observaciones'}</p></div>`).join('');
+                if(!incs.length) div.innerHTML = "<p class='text-gray-500'>Sin incidencias</p>";
+            });
+        }
+        
+        // Helper render general según pestaña activa
+        function renderAllPanels() {
+            if(document.querySelector('[data-tab="dashboard"]').classList.contains('tab-active')) renderDashboard();
+            if(document.querySelector('[data-tab="gestion"]').classList.contains('tab-active')) renderGestion();
+            if(document.querySelector('[data-tab="reportes"]').classList.contains('tab-active')) renderReportes();
+            if(document.querySelector('[data-tab="patrones"]').classList.contains('tab-active')) renderPatrones();
+            if(currentAdmin && document.querySelector('[data-tab="bitacora"]').classList.contains('tab-active')) renderBitacora();
+        }
+        
+        // Inicialización de UI y eventos
+        async function init() {
+            await seedDemoUsersIfEmpty();
+            attachRealtimeListeners();
+            // Tabs logic
+            const tabs = document.querySelectorAll('.tab-btn');
+            const panels = ['dashboardPanel','gestionPanel','reportesPanel','patronesPanel','bitacoraPanel'];
+            tabs.forEach((btn, idx) => {
+                btn.addEventListener('click', () => {
+                    if(btn.id === 'bitacoraTabBtn' && !currentAdmin) { alert("Acceso restringido. Inicia sesión como administrador."); return; }
+                    tabs.forEach(t => t.classList.remove('tab-active'));
+                    btn.classList.add('tab-active');
+                    panels.forEach(panel => document.getElementById(panel).classList.add('hidden'));
+                    const activePanel = panels[idx];
+                    document.getElementById(activePanel).classList.remove('hidden');
+                    if(activePanel === 'dashboardPanel') renderDashboard();
+                    else if(activePanel === 'gestionPanel') renderGestion();
+                    else if(activePanel === 'reportesPanel') renderReportes();
+                    else if(activePanel === 'patronesPanel') renderPatrones();
+                    else if(activePanel === 'bitacoraPanel' && currentAdmin) renderBitacora();
+                });
+            });
+            document.getElementById('dashboardPanel').classList.remove('hidden');
+            document.querySelector('.tab-btn').classList.add('tab-active');
+            renderDashboard();
+            // login modal
+            const modal = document.getElementById('loginModal');
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const closeModal = () => modal.classList.add('hidden');
+            loginBtn.onclick = () => modal.classList.remove('hidden');
+            document.getElementById('closeModalBtn').onclick = closeModal;
+            document.getElementById('confirmLoginBtn').onclick = () => {
+                const email = document.getElementById('loginEmail').value;
+                const pass = document.getElementById('loginPassword').value;
+                if(email === 'admin@torrescan.edu' && pass === 'admin123') {
+                    currentAdmin = true;
+                    sessionStorage.setItem('adminSession', 'true');
+                    loginBtn.classList.add('hidden');
+                    logoutBtn.classList.remove('hidden');
+                    document.getElementById('bitacoraTabBtn').classList.remove('opacity-60', 'cursor-not-allowed');
+                    document.getElementById('bitacoraTabBtn').disabled = false;
+                    closeModal();
+                    renderBitacora();
+                    if(document.querySelector('[data-tab="bitacora"]').classList.contains('tab-active')) renderBitacora();
+                } else alert("Credenciales incorrectas");
+            };
+            logoutBtn.onclick = () => {
+                currentAdmin = false;
+                sessionStorage.removeItem('adminSession');
+                loginBtn.classList.remove('hidden');
+                logoutBtn.classList.add('hidden');
+                document.getElementById('bitacoraTabBtn').classList.add('opacity-60', 'cursor-not-allowed');
+                document.getElementById('bitacoraTabBtn').disabled = true;
+                if(document.querySelector('[data-tab="bitacora"]').classList.contains('tab-active')) {
+                    document.querySelector('[data-tab="dashboard"]').click();
+                }
+            };
+            if(sessionStorage.getItem('adminSession')==='true') {
+                currentAdmin=true;
+                loginBtn.classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+                document.getElementById('bitacoraTabBtn').classList.remove('opacity-60','cursor-not-allowed');
+                document.getElementById('bitacoraTabBtn').disabled = false;
+            }
+            // dark mode
+            const darkToggle = document.getElementById('darkModeToggle');
+            if(localStorage.getItem('dark')==='true') document.documentElement.classList.add('dark');
+            darkToggle.onclick = () => {
+                document.documentElement.classList.toggle('dark');
+                localStorage.setItem('dark', document.documentElement.classList.contains('dark'));
+            };
+            document.getElementById('loadingOverlay')?.classList.add('hidden');
+        }
+        init();
+    </script>
+</body>
+</html>
