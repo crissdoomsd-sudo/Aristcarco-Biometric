@@ -3,62 +3,53 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TorreScan - Sistema de Asistencia Biométrica v2.3</title>
+  <title>TorreScan | Sistema Biométrico v2.3</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
   <style>
-    :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --warning: #f39c12; --danger: #e74c3c; }
-    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; font-family: 'Segoe UI', system-ui, sans-serif; }
-    .card { border: none; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); backdrop-filter: blur(10px); }
-    .card-header { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; border-radius: 16px 16px 0 0 !important; font-weight: 600; }
-    .btn-primary { background: linear-gradient(135deg, var(--secondary), #2980b9); border: none; }
-    .btn-success { background: linear-gradient(135deg, var(--success), #219a52); border: none; }
-    .btn-danger { background: linear-gradient(135deg, var(--danger), #c0392b); border: none; }
-    .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.85em; font-weight: 500; }
-    .status-presente { background: #d4edda; color: #155724; }
-    .status-ausente { background: #f8d7da; color: #721c24; }
-    .status-licencia { background: #fff3cd; color: #856404; }
-    .table-hover tbody tr:hover { background: rgba(52,152,219,0.08); }
-    .stat-card { text-align: center; padding: 20px; border-radius: 12px; background: white; }
-    .stat-number { font-size: 2.5em; font-weight: 700; color: var(--primary); }
-    .stat-label { color: #7f8c8d; font-size: 0.9em; }
-    #loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.95); display: flex; align-items: center; justify-content: center; z-index: 9999; flex-direction: column; }
-    .spinner-border { width: 3rem; height: 3rem; }
-    #auth-modal .modal-content { border-radius: 16px; }
-    .form-control:focus { border-color: var(--secondary); box-shadow: 0 0 0 0.2rem rgba(52,152,219,0.25); }
-    @media (max-width: 768px) { .stat-number { font-size: 2em; } .table-responsive { font-size: 0.9em; } }
+    :root {
+      --bg: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #6b46c1 100%);
+      --card-bg: rgba(255,255,255,0.95);
+      --primary: #3b82f6; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+    }
+    body { background: var(--bg); min-height: 100vh; font-family: 'Inter', system-ui, sans-serif; color: #1f2937; }
+    .glass-card { background: var(--card-bg); backdrop-filter: blur(12px); border: none; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+    .nav-pills .nav-link { color: #fff; opacity: 0.8; font-weight: 500; border-radius: 10px; padding: 10px 20px; }
+    .nav-pills .nav-link.active { background: rgba(255,255,255,0.2); opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+    .stat-box { text-align: center; padding: 20px; border-radius: 14px; background: #fff; transition: transform 0.2s; }
+    .stat-box:hover { transform: translateY(-4px); }
+    .stat-val { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+    .badge-status { padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+    .badge-asistio { background: #d1fae5; color: #065f46; }
+    .badge-denegado { background: #fee2e2; color: #991b1b; }
+    .badge-licencia { background: #fef3c7; color: #92400e; }
+    .table-responsive { border-radius: 12px; overflow: hidden; }
+    .table-hover tbody tr:hover { background: rgba(59,130,246,0.08); }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center; z-index: 9999; flex-direction: column; gap: 1rem; }
+    .hidden { display: none !important; }
+    @media(max-width:768px){ .stat-val{font-size:1.8rem} .table{font-size:0.9rem} }
   </style>
 </head>
 <body>
 
-<!-- Loading Overlay -->
-<div id="loading-overlay">
-  <div class="spinner-border text-primary" role="status"></div>
-  <p class="mt-3 text-muted">Conectando con Firebase...</p>
-  <small>Cargando datos biométricos</small>
+<div class="loading-overlay" id="loader">
+  <div class="spinner-border text-primary" style="width:3rem;height:3rem"></div>
+  <p class="text-muted fw-medium">Conectando con Firebase...</p>
 </div>
 
 <!-- Auth Modal -->
-<div class="modal fade" id="auth-modal" tabindex="-1" data-bs-backdrop="static">
+<div class="modal fade" id="authModal" tabindex="-1" data-bs-backdrop="static">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title"><i class="bi bi-shield-lock"></i> Acceso Administrador</h5>
-        <button type="button" class="btn-close" onclick="cancelAuth()"></button>
+    <div class="modal-content glass-card">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Acceso Seguro</h5>
       </div>
       <div class="modal-body">
-        <form id="auth-form">
-          <div class="mb-3">
-            <label class="form-label">Correo electrónico</label>
-            <input type="email" class="form-control" id="auth-email" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Contraseña</label>
-            <input type="password" class="form-control" id="auth-password" required>
-          </div>
-          <div id="auth-error" class="alert alert-danger d-none">Credenciales incorrectas</div>
-          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right"></i> Iniciar Sesión</button>
-          <button type="button" class="btn btn-link w-100 mt-2" onclick="cancelAuth()">Cancelar</button>
+        <form id="loginForm">
+          <div class="mb-3"><label class="form-label">Correo electrónico</label><input type="email" class="form-control form-control-lg" id="loginEmail" required></div>
+          <div class="mb-3"><label class="form-label">Contraseña</label><input type="password" class="form-control form-control-lg" id="loginPass" required></div>
+          <div class="alert alert-danger d-none" id="loginError">Credenciales inválidas</div>
+          <button type="submit" class="btn btn-primary w-100 btn-lg"><i class="bi bi-box-arrow-in-right me-2"></i>Iniciar Sesión</button>
         </form>
       </div>
     </div>
@@ -66,311 +57,156 @@
 </div>
 
 <!-- Main App -->
-<div class="container py-4" id="main-app" style="display:none;">
-  
+<div class="container-fluid py-4 px-lg-5 hidden" id="app">
   <!-- Header -->
-  <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-fingerprint"></i> TorreScan</span>
-      <div class="d-flex align-items-center gap-3">
-        <span class="badge bg-success" id="connection-status">Conectado</span>
-        <span id="current-time">--:--:--</span>
-        <span class="badge bg-light text-dark" id="user-info">Admin</span>
-        <button class="btn btn-sm btn-outline-light" onclick="logout()"><i class="bi bi-box-arrow-right"></i></button>
-      </div>
+  <div class="glass-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-fingerprint text-primary fs-3"></i>
+      <h4 class="mb-0 fw-bold">TorreScan <span class="badge bg-primary fs-6 align-text-top">v2.3</span></h4>
+    </div>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <span class="badge bg-success"><i class="bi bi-wifi me-1"></i>En línea</span>
+      <span id="clock" class="fw-medium text-secondary">--:--:--</span>
+      <span class="badge bg-light text-dark px-3" id="userBadge">Admin</span>
+      <button class="btn btn-outline-danger btn-sm" id="btnLogout"><i class="bi bi-box-arrow-right"></i> Salir</button>
     </div>
   </div>
 
-  <!-- Navigation -->
-  <ul class="nav nav-pills mb-4" id="main-tabs">
-    <li class="nav-item"><a class="nav-link active" data-bs-toggle="pill" href="#tab-dashboard"><i class="bi bi-speedometer2"></i> Panel Principal</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-gestion"><i class="bi bi-people"></i> Gestión</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-reportes"><i class="bi bi-bar-chart"></i> Reportes</a></li>
-    <li class="nav-item"><a class="nav-link" data-bs-toggle="pill" href="#tab-bitacora"><i class="bi bi-journal-text"></i> Bitácora</a></li>
+  <!-- Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2 justify-content-center flex-wrap" id="mainTabs">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabDash"><i class="bi bi-speedometer2 me-2"></i>Panel</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabGestion"><i class="bi bi-people me-2"></i>Gestión</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabReport"><i class="bi bi-file-earmark-bar-graph me-2"></i>Reportes</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabBitacora"><i class="bi bi-journal-bookmark me-2"></i>Bitácora</button></li>
   </ul>
 
-  <!-- Tab Content -->
   <div class="tab-content">
-    
-    <!-- Dashboard -->
-    <div class="tab-pane fade show active" id="tab-dashboard">
+    <!-- DASHBOARD -->
+    <div class="tab-pane fade show active" id="tabDash">
       <div class="row g-4 mb-4">
-        <div class="col-md-3">
-          <div class="stat-card">
-            <div class="stat-number" id="stat-total">0</div>
-            <div class="stat-label">Total Estudiantes</div>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="stat-card">
-            <div class="stat-number text-success" id="stat-presentes">0</div>
-            <div class="stat-label">Presentes Hoy</div>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="stat-card">
-            <div class="stat-number text-warning" id="stat-incidencias">0</div>
-            <div class="stat-label">Incidencias Hoy</div>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="stat-card">
-            <div class="stat-number text-danger" id="stat-ausentes">0</div>
-            <div class="stat-label">Ausentes Hoy</div>
-          </div>
-        </div>
+        <div class="col-md-3"><div class="stat-box"><div class="stat-val text-primary" id="sTotal">0</div><small class="text-muted">Total Registrados</small></div></div>
+        <div class="col-md-3"><div class="stat-box"><div class="stat-val text-success" id="sPresentes">0</div><small class="text-muted">Presentes Hoy</small></div></div>
+        <div class="col-md-3"><div class="stat-box"><div class="stat-val text-warning" id="sIncidencias">0</div><small class="text-muted">Incidencias</small></div></div>
+        <div class="col-md-3"><div class="stat-box"><div class="stat-val text-danger" id="sAusentes">0</div><small class="text-muted">Ausentes Hoy</small></div></div>
       </div>
-
-      <div class="card mb-4">
-        <div class="card-header">📊 Tasa de Asistencia Hoy</div>
-        <div class="card-body text-center">
-          <div class="display-4 fw-bold text-primary" id="attendance-rate">--%</div>
-          <small class="text-muted">Actualizado: <span id="last-update">--:--</span></small>
+      <div class="glass-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="mb-0 fw-bold"><i class="bi bi-bell-fill text-warning me-2"></i>Último Registro</h5>
+          <button class="btn btn-sm btn-outline-primary" onclick="refreshData()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
         </div>
+        <div class="text-center py-4" id="lastRecord">Esperando datos del dispositivo...</div>
       </div>
+    </div>
 
-      <div class="card">
-        <div class="card-header d-flex justify-content-between">
-          <span>🔔 Último Registro</span>
-          <button class="btn btn-sm btn-outline-light" onclick="refreshData()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+    <!-- GESTIÓN -->
+    <div class="tab-pane fade" id="tabGestion">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="glass-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0"><i class="bi bi-person-badge me-2"></i>Maestros</h5>
+              <span class="badge bg-light text-dark" id="mCount">0</span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th>ID</th><th>Nombre</th><th>Materia</th><th>Teléfono</th><th>Estado</th></tr></thead>
+                <tbody id="tMaestros"><tr><td colspan="5" class="text-center text-muted">Cargando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <div class="card-body">
-          <div id="last-record" class="text-muted text-center py-4">Esperando registros...</div>
+        <div class="col-lg-6">
+          <div class="glass-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0"><i class="bi bi-mortarboard me-2"></i>Estudiantes</h5>
+              <div class="d-flex gap-2">
+                <input type="text" id="searchEst" class="form-control form-control-sm" placeholder="Buscar..." style="width:140px">
+                <span class="badge bg-light text-dark" id="eCount">0</span>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr><th>Carnet</th><th>Nombre</th><th>Apellido</th><th>Tutor</th><th>Estado</th></tr></thead>
+                <tbody id="tEstudiantes"><tr><td colspan="5" class="text-center text-muted">Cargando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Gestión -->
-    <div class="tab-pane fade" id="tab-gestion">
-      
-      <!-- Remote Enrollment Section - NUEVO -->
-      <div class="card mb-4 border-success">
-        <div class="card-header bg-success text-white">
-          <i class="bi bi-wifi"></i> 📡 Registro Remoto de Usuario
+    <!-- REPORTES -->
+    <div class="tab-pane fade" id="tabReport">
+      <div class="glass-card p-3">
+        <div class="row g-3 align-items-center mb-3">
+          <div class="col-md-4"><h5 class="mb-0"><i class="bi bi-calendar-check me-2"></i>Reporte Diario</h5></div>
+          <div class="col-md-3"><input type="text" id="rSearch" class="form-control" placeholder="🔍 Nombre o carnet..."></div>
+          <div class="col-md-2"><select id="rFilter" class="form-select"><option value="all">Todos</option><option value="ASISTIO">✅ Presente</option><option value="DENEGADO">❌ Denegado</option></select></div>
+          <div class="col-md-3 text-end"><button class="btn btn-success" onclick="exportCSV()"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Exportar CSV</button></div>
         </div>
-        <div class="card-body">
-          <div class="alert alert-info">
-            <i class="bi bi-info-circle"></i> 
-            El estudiante debe estar frente al dispositivo ESP32. 
-            Al enviar, el LCD mostrará "REMOTO: Pon dedo" y se activará el sensor.
-          </div>
-          
-          <form id="remote-enroll-form">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label">Tipo de Usuario</label>
-                <select id="re-tipousuario" class="form-select" required>
-                  <option value="estudiante">Estudiante (E1-E100)</option>
-                  <option value="maestro">Maestro (M1-M15)</option>
+        <div class="table-responsive">
+          <table class="table table-striped align-middle">
+            <thead><tr><th>#</th><th>Prefijo</th><th>Tipo</th><th>Nombre</th><th>Hora</th><th>Confianza</th><th>Estado</th></tr></thead>
+            <tbody id="tReport"><tr><td colspan="7" class="text-center text-muted">Esperando registros...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-around mt-3 text-center">
+          <div><strong class="text-success" id="rP">0</strong><br><small>Presentes</small></div>
+          <div><strong class="text-danger" id="rD">0</strong><br><small>Denegados</small></div>
+          <div><strong class="text-muted" id="rAvg">0%</strong><br><small>Eficiencia</small></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BITÁCORA -->
+    <div class="tab-pane fade" id="tabBitacora">
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="glass-card p-3">
+            <h5 class="mb-3"><i class="bi bi-pencil-square me-2"></i>Registrar Incidencia</h5>
+            <form id="incForm">
+              <div class="mb-2"><label class="form-label">Estudiante</label><select id="incEst" class="form-select" required><option value="">Cargando...</option></select></div>
+              <div class="mb-2"><label class="form-label">Tipo</label>
+                <select id="incType" class="form-select" required>
+                  <option value="atraso">🕐 Atraso</option>
+                  <option value="indisciplina">⚠️ Indisciplina</option>
+                  <option value="tarea">📚 Falta Tarea</option>
+                  <option value="licencia">📋 Licencia</option>
+                  <option value="destaque">⭐ Destaque</option>
                 </select>
               </div>
-              <div class="col-md-6">
-                <label class="form-label">Slot Asignado</label>
-                <input type="text" id="re-slot" class="form-control" readonly placeholder="Se asignará automáticamente">
-              </div>
-            </div>
-            
-            <div class="row g-3 mt-2">
-              <div class="col-md-6">
-                <label class="form-label">Nombre *</label>
-                <input type="text" id="re-nombre" class="form-control" required maxlength="23">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Apellido *</label>
-                <input type="text" id="re-apellido" class="form-control" required maxlength="23">
-              </div>
-            </div>
-            
-            <!-- Campos Estudiante -->
-            <div id="campos-estudiante" class="mt-3">
-              <div class="row g-3">
-                <div class="col-md-4"><label class="form-label">Carnet *</label><input type="text" id="re-carnet" class="form-control" required maxlength="15"></div>
-                <div class="col-md-4"><label class="form-label">Tutor *</label><input type="text" id="re-tutor" class="form-control" required maxlength="31"></div>
-                <div class="col-md-4"><label class="form-label">Celular *</label><input type="tel" id="re-celular" class="form-control" required maxlength="15"></div>
-                <div class="col-12"><label class="form-label">Domicilio *</label><input type="text" id="re-domicilio" class="form-control" required maxlength="47"></div>
-              </div>
-            </div>
-            
-            <!-- Campos Maestro -->
-            <div id="campos-maestro" class="mt-3" style="display:none;">
-              <div class="row g-3">
-                <div class="col-md-6"><label class="form-label">Materia *</label><input type="text" id="re-materia" class="form-control" required maxlength="31"></div>
-                <div class="col-md-6"><label class="form-label">Celular *</label><input type="tel" id="re-celular-m" class="form-control" required maxlength="15"></div>
-              </div>
-            </div>
-            
-            <!-- Status Box -->
-            <div class="mt-4">
-              <div id="re-status" class="alert d-none" role="alert">
-                <strong>📡 Estado:</strong> <span id="re-status-text"></span>
-              </div>
-            </div>
-            
-            <div class="d-flex gap-2 mt-3">
-              <button type="submit" class="btn btn-success" id="btn-remote-send">
-                <i class="bi bi-send"></i> 📤 Enviar Solicitud de Registro
-              </button>
-              <button type="button" class="btn btn-secondary" onclick="cancelRemoteEnroll()">
-                <i class="bi bi-x-circle"></i> Cancelar
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Lista Maestros -->
-      <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between">
-          <span>👨‍🏫 Maestros (M1 - M15)</span>
-          <button class="btn btn-sm btn-outline-light" onclick="loadTeachers()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead><tr><th>ID</th><th>Apellido</th><th>Nombre</th><th>Materia</th><th>Teléfono</th><th>Estado Hoy</th><th>Acciones</th></tr></thead>
-              <tbody id="teachers-table"><tr><td colspan="7" class="text-center">Cargando...</td></tr></tbody>
-            </table>
+              <div class="mb-2"><label class="form-label">Observaciones</label><textarea id="incNotes" class="form-control" rows="2" maxlength="200"></textarea></div>
+              <button type="submit" class="btn btn-warning w-100 mt-2"><i class="bi bi-save me-2"></i>Guardar</button>
+            </form>
           </div>
         </div>
-      </div>
-
-      <!-- Lista Estudiantes -->
-      <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <span>👨‍🎓 Estudiantes (E1 - E100)</span>
-          <div class="d-flex gap-2">
-            <select class="form-select form-select-sm" id="student-sort" style="width:auto" onchange="sortStudents()">
-              <option value="apellido">Ordenar por Apellido</option>
-              <option value="nombre">Ordenar por Nombre</option>
-              <option value="carnet">Ordenar por Carnet</option>
-            </select>
-            <button class="btn btn-sm btn-outline-light" onclick="loadStudents()"><i class="bi bi-arrow-clockwise"></i></button>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead><tr><th>Carnet</th><th>Nombre</th><th>Apellido</th><th>Tutor</th><th>Celular</th><th>Estado Hoy</th><th>Acciones</th></tr></thead>
-              <tbody id="students-table"><tr><td colspan="7" class="text-center">Cargando...</td></tr></tbody>
-            </table>
+        <div class="col-md-8">
+          <div class="glass-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Historial de Incidencias</h5>
+              <select id="incFilter" class="form-select form-select-sm" style="width:180px"><option value="all">Todos</option></select>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead><tr><th>Fecha</th><th>Estudiante</th><th>Tipo</th><th>Observaciones</th></tr></thead>
+                <tbody id="tIncidencias"><tr><td colspan="4" class="text-center text-muted">Sin registros...</td></tr></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
     </div>
-
-    <!-- Reportes -->
-    <div class="tab-pane fade" id="tab-reportes">
-      <div class="card">
-        <div class="card-header d-flex justify-content-between">
-          <span>📋 Reporte Diario: <span id="report-date">--/--/----</span></span>
-          <div>
-            <button class="btn btn-sm btn-outline-light" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
-            <button class="btn btn-sm btn-outline-light" onclick="exportPDF()"><i class="bi bi-file-pdf"></i> PDF</button>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="row mb-3">
-            <div class="col-md-6">
-              <label class="form-label">Buscar estudiante</label>
-              <input type="text" id="report-search" class="form-control" placeholder="Nombre, carnet..." onkeyup="filterReport()">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label">Filtrar por estado</label>
-              <select class="form-select" id="report-filter" onchange="filterReport()">
-                <option value="todos">Todos los estados</option>
-                <option value="presente">Presente</option>
-                <option value="ausente">Ausente</option>
-                <option value="licencia">Licencia</option>
-              </select>
-            </div>
-            <div class="col-md-3 d-flex align-items-end">
-              <button class="btn btn-outline-secondary w-100" onclick="exportCSV()"><i class="bi bi-download"></i> Exportar CSV</button>
-            </div>
-          </div>
-          
-          <div class="table-responsive">
-            <table class="table table-striped">
-              <thead><tr><th>N°</th><th>Carnet</th><th>Apellido</th><th>Nombre</th><th>Hora Registro</th><th>Estado</th><th>Observaciones</th></tr></thead>
-              <tbody id="report-table"><tr><td colspan="7" class="text-center">Cargando reporte del día...</td></tr></tbody>
-            </table>
-          </div>
-          
-          <div class="row mt-4 text-center">
-            <div class="col-3"><strong class="text-success" id="report-presentes">0</strong><br><small>Presentes</small></div>
-            <div class="col-3"><strong class="text-danger" id="report-ausentes">0</strong><br><small>Ausentes</small></div>
-            <div class="col-3"><strong class="text-warning" id="report-licencias">0</strong><br><small>Licencias</small></div>
-            <div class="col-3"><strong class="text-info" id="report-atrasos">0</strong><br><small>Atrasos</small></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bitácora -->
-    <div class="tab-pane fade" id="tab-bitacora">
-      <div class="card mb-4">
-        <div class="card-header"><i class="bi bi-journal-bookmark"></i> Registrar Incidencia / Observación</div>
-        <div class="card-body">
-          <form id="incident-form">
-            <div class="row g-3">
-              <div class="col-md-4">
-                <label class="form-label">Estudiante</label>
-                <select id="incident-student" class="form-select" required>
-                  <option value="">Seleccionar...</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Tipo</label>
-                <select id="incident-type" class="form-select" required>
-                  <option value="atraso">Atraso (manual)</option>
-                  <option value="indisciplina">Indisciplina</option>
-                  <option value="tarea">Falta de Tarea</option>
-                  <option value="no-expuso">No Expuso</option>
-                  <option value="licencia">Licencia</option>
-                  <option value="celular">Uso de Celular</option>
-                  <option value="destaque">Destaque Positivo</option>
-                  <option value="participacion">Participación Activa</option>
-                </select>
-              </div>
-              <div class="col-md-4 d-flex align-items-end">
-                <button type="submit" class="btn btn-warning w-100"><i class="bi bi-save"></i> Guardar Incidencia</button>
-              </div>
-            </div>
-            <div class="mt-3">
-              <label class="form-label">Observaciones</label>
-              <textarea id="incident-notes" class="form-control" rows="2" maxlength="200"></textarea>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header d-flex justify-content-between">
-          <span>📜 Historial de Incidencias</span>
-          <select class="form-select form-select-sm" id="incident-filter" style="width:200px" onchange="loadIncidents()">
-            <option value="">Todos los estudiantes</option>
-          </select>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead><tr><th>Fecha</th><th>Estudiante</th><th>Tipo</th><th>Observaciones</th></tr></thead>
-              <tbody id="incidents-table"><tr><td colspan="4" class="text-center">Seleccione un estudiante o espere datos</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div>
 </div>
 
-<!-- Firebase SDK -->
+<!-- SCRIPTS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 
 <script>
-// ===================== FIREBASE CONFIG =====================
+// 🔥 CONFIGURACIÓN FIREBASE (REEMPLAZA CON LA TUYA SI CAMBIA)
 const firebaseConfig = {
   apiKey: "AIzaSyD9zbqKpiB-XWxkPDCxgHEKlZIIEqPdWqw",
   authDomain: "aristarco-biometric.firebaseapp.com",
@@ -380,628 +216,202 @@ const firebaseConfig = {
   messagingSenderId: "168157898078",
   appId: "1:168157898078:web:b87a773d8fea40c252dbcf"
 };
+
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const auth = firebase.auth();
-
-// ===================== ESTADO GLOBAL =====================
+const authModal = new bootstrap.Modal(document.getElementById('authModal'));
+let estudiantes = {}, maestros = {}, accesosHoy = {}, incidencias = [];
 let currentUser = null;
-let studentsData = {};
-let teachersData = {};
-let todayAccess = {};
-let remoteRequestListener = null;
 
-// ===================== INICIALIZACIÓN =====================
-document.addEventListener('DOMContentLoaded', async () => {
-  try {
-    // Verificar sesión
-    auth.onAuthStateChanged(user => {
-      if (user) {
-        currentUser = user;
-        document.getElementById('loading-overlay').style.display = 'none';
-        document.getElementById('main-app').style.display = 'block';
-        document.getElementById('user-info').textContent = user.email.split('@')[0];
-        startApp();
-      } else {
-        document.getElementById('loading-overlay').style.display = 'none';
-        new bootstrap.Modal(document.getElementById('auth-modal')).show();
-      }
-    });
-    
-    // Actualizar hora
-    setInterval(updateTime, 1000);
-    updateTime();
-    
-  } catch (error) {
-    console.error('Error inicialización:', error);
-    alert('Error de conexión. Recarga la página.');
+// 🔄 RELOJ
+setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-PE'), 1000);
+
+// 🔐 AUTENTICACIÓN
+auth.onAuthStateChanged(u => {
+  if (u) {
+    currentUser = u;
+    document.getElementById('userBadge').textContent = u.email.split('@')[0];
+    document.getElementById('loader').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    authModal.hide();
+    initApp();
+  } else {
+    document.getElementById('loader').classList.add('hidden');
+    authModal.show();
   }
 });
 
-function updateTime() {
-  const now = new Date();
-  document.getElementById('current-time').textContent = now.toLocaleTimeString('es-PE');
-}
-
-// ===================== AUTENTICACIÓN =====================
-document.getElementById('auth-form').addEventListener('submit', async (e) => {
+document.getElementById('loginForm').addEventListener('submit', e => {
   e.preventDefault();
-  const email = document.getElementById('auth-email').value;
-  const password = document.getElementById('auth-password').value;
-  const errorDiv = document.getElementById('auth-error');
-  
-  try {
-    await auth.signInWithEmailAndPassword(email, password);
-    errorDiv.classList.add('d-none');
-    bootstrap.Modal.getInstance(document.getElementById('auth-modal')).hide();
-  } catch (error) {
-    errorDiv.classList.remove('d-none');
-    console.error('Auth error:', error);
-  }
+  auth.signInWithEmailAndPassword(document.getElementById('loginEmail').value, document.getElementById('loginPass').value)
+    .catch(err => {
+      const el = document.getElementById('loginError');
+      el.textContent = err.message; el.classList.remove('d-none');
+    });
 });
 
-function cancelAuth() {
-  bootstrap.Modal.getInstance(document.getElementById('auth-modal')).hide();
-}
+document.getElementById('btnLogout').addEventListener('click', () => auth.signOut());
 
-function logout() {
-  auth.signOut();
-  location.reload();
-}
-
-// ===================== FUNCIONES PRINCIPALES =====================
-function startApp() {
-  loadStudents();
-  loadTeachers();
-  loadTodayAccess();
-  setupRemoteEnroll();
+// 📡 INICIALIZAR APP Y ESCUCHAS
+function initApp() {
+  console.log("✅ TorreScan conectado");
   
-  // Refresh automático cada 30s
-  setInterval(() => {
-    loadTodayAccess();
-    updateStats();
-  }, 30000);
-}
-
-function refreshData() {
-  loadStudents();
-  loadTeachers();
-  loadTodayAccess();
-  updateStats();
-}
-
-// ===================== CARGA DE DATOS =====================
-async function loadStudents() {
-  try {
-    const snapshot = await db.ref('usuarios/estudiantes').once('value');
-    studentsData = snapshot.val() || {};
-    renderStudentsTable();
-    populateStudentSelects();
-    updateStats();
-  } catch (error) {
-    console.error('Error loading students:', error);
-    document.getElementById('students-table').innerHTML = '<tr><td colspan="7" class="text-danger">Error cargando datos</td></tr>';
-  }
-}
-
-async function loadTeachers() {
-  try {
-    const snapshot = await db.ref('usuarios/maestros').once('value');
-    teachersData = snapshot.val() || {};
-    renderTeachersTable();
-  } catch (error) {
-    console.error('Error loading teachers:', error);
-    document.getElementById('teachers-table').innerHTML = '<tr><td colspan="7" class="text-danger">Error cargando datos</td></tr>';
-  }
-}
-
-async function loadTodayAccess() {
-  try {
+  // Escuchar accesos en tiempo real
+  db.ref('accesos').on('value', snap => {
+    accesosHoy = {};
     const today = new Date().toISOString().split('T')[0];
-    const snapshot = await db.ref('accesos').orderByChild('fecha').equalTo(today).once('value');
-    todayAccess = snapshot.val() || {};
-    renderLastRecord();
-    renderReportTable();
-    updateStats();
-  } catch (error) {
-    console.error('Error loading access:', error);
-  }
-}
-
-// ===================== RENDERIZADO DE TABLAS =====================
-function renderStudentsTable() {
-  const tbody = document.getElementById('students-table');
-  const students = Object.values(studentsData).sort((a,b) => a.apellido.localeCompare(b.apellido));
-  
-  if (students.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Sin estudiantes registrados</td></tr>';
-    document.getElementById('stat-total').textContent = '0';
-    return;
-  }
-  
-  tbody.innerHTML = students.map(s => {
-    const access = todayAccess[s.carnet] || {};
-    const status = access.estado || 'ausente';
-    const statusClass = status === 'ASISTIO' ? 'status-presente' : status === 'licencia' ? 'status-licencia' : 'status-ausente';
-    const statusText = status === 'ASISTIO' ? '✅ Presente' : status === 'licencia' ? '📋 Licencia' : '❌ Ausente';
-    
-    return `<tr>
-      <td><strong>${s.carnet}</strong></td>
-      <td>${s.nombre}</td>
-      <td>${s.apellido}</td>
-      <td>${s.tutor || '---'}</td>
-      <td>${s.celular || '---'}</td>
-      <td><span class="status-badge ${statusClass}">${statusText}</span></td>
-      <td>
-        <button class="btn btn-sm btn-outline-primary" onclick="editStudent('${s.carnet}')"><i class="bi bi-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent('${s.carnet}')"><i class="bi bi-trash"></i></button>
-      </td>
-    </tr>`;
-  }).join('');
-  
-  document.getElementById('stat-total').textContent = students.length;
-}
-
-function renderTeachersTable() {
-  const tbody = document.getElementById('teachers-table');
-  const teachers = Object.values(teachersData);
-  
-  if (teachers.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Sin maestros registrados</td></tr>';
-    return;
-  }
-  
-  tbody.innerHTML = teachers.map(t => {
-    const access = todayAccess[t.celular] || {};
-    const status = access.estado || 'ausente';
-    const statusClass = status === 'ASISTIO' ? 'status-presente' : 'status-ausente';
-    const statusText = status === 'ASISTIO' ? '✅ Presente' : '❌ Ausente';
-    
-    return `<tr>
-      <td><strong>${t.id}</strong></td>
-      <td>${t.apellido}</td>
-      <td>${t.nombre}</td>
-      <td>${t.materia || '---'}</td>
-      <td>${t.celular || '---'}</td>
-      <td><span class="status-badge ${statusClass}">${statusText}</span></td>
-      <td>
-        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-function renderLastRecord() {
-  const container = document.getElementById('last-record');
-  const records = Object.values(todayAccess).sort((a,b) => (b.timestamp_ms||0) - (a.timestamp_ms||0));
-  
-  if (records.length === 0) {
-    container.innerHTML = '<p class="text-muted mb-0">Esperando registros...</p>';
-    return;
-  }
-  
-  const r = records[0];
-  const hora = r.timestamp ? new Date(r.timestamp).toLocaleTimeString('es-PE') : '--:--';
-  container.innerHTML = `
-    <div class="d-flex align-items-center justify-content-center gap-3">
-      <div class="text-start">
-        <strong class="d-block">${r.nombre} ${r.apellido}</strong>
-        <small class="text-muted">${r.tipo} | ${r.prefijo}</small>
-      </div>
-      <span class="badge ${r.estado==='ASISTIO'?'bg-success':'bg-danger'} fs-6">${r.estado}</span>
-      <small class="text-muted">${hora}</small>
-    </div>
-  `;
-  document.getElementById('last-update').textContent = new Date().toLocaleTimeString('es-PE');
-}
-
-function renderReportTable() {
-  const tbody = document.getElementById('report-table');
-  const searchTerm = document.getElementById('report-search').value.toLowerCase();
-  const filter = document.getElementById('report-filter').value;
-  
-  // Combinar todos los estudiantes con sus accesos de hoy
-  const allStudents = Object.values(studentsData);
-  const reportData = allStudents.map(s => {
-    const access = todayAccess[s.carnet] || {};
-    let estado = 'ausente';
-    if (access.estado === 'ASISTIO') estado = 'presente';
-    else if (access.estado === 'licencia') estado = 'licencia';
-    
-    return {
-      carnet: s.carnet,
-      nombre: s.nombre,
-      apellido: s.apellido,
-      hora: access.timestamp ? new Date(access.timestamp).toLocaleTimeString('es-PE') : '--:--',
-      estado: estado,
-      observaciones: access.observaciones || ''
-    };
-  }).filter(r => {
-    const matchSearch = r.carnet.toLowerCase().includes(searchTerm) || 
-                       r.nombre.toLowerCase().includes(searchTerm) || 
-                       r.apellido.toLowerCase().includes(searchTerm);
-    const matchFilter = filter === 'todos' || r.estado === filter;
-    return matchSearch && matchFilter;
-  }).sort((a,b) => a.apellido.localeCompare(b.apellido));
-  
-  if (reportData.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Sin resultados</td></tr>';
-    updateReportStats({presentes:0, ausentes:0, licencias:0, atrasos:0});
-    return;
-  }
-  
-  tbody.innerHTML = reportData.map((r, i) => {
-    const badgeClass = r.estado === 'presente' ? 'bg-success' : r.estado === 'licencia' ? 'bg-warning text-dark' : 'bg-danger';
-    const badgeText = r.estado === 'presente' ? '✅ Presente' : r.estado === 'licencia' ? '📋 Licencia' : '❌ Ausente';
-    
-    return `<tr>
-      <td>${i+1}</td>
-      <td><strong>${r.carnet}</strong></td>
-      <td>${r.apellido}</td>
-      <td>${r.nombre}</td>
-      <td>${r.hora}</td>
-      <td><span class="badge ${badgeClass}">${badgeText}</span></td>
-      <td><small>${r.observaciones || '---'}</small></td>
-    </tr>`;
-  }).join('');
-  
-  // Actualizar estadísticas del reporte
-  const stats = reportData.reduce((acc, r) => {
-    if (r.estado === 'presente') acc.presentes++;
-    else if (r.estado === 'ausente') acc.ausentes++;
-    else if (r.estado === 'licencia') acc.licencias++;
-    return acc;
-  }, {presentes:0, ausentes:0, licencias:0, atrasos:0});
-  
-  updateReportStats(stats);
-}
-
-function updateReportStats(stats) {
-  document.getElementById('report-presentes').textContent = stats.presentes;
-  document.getElementById('report-ausentes').textContent = stats.ausentes;
-  document.getElementById('report-licencias').textContent = stats.licencias;
-  document.getElementById('report-atrasos').textContent = stats.atrasos;
-}
-
-function updateStats() {
-  const presentes = Object.values(todayAccess).filter(a => a.estado === 'ASISTIO').length;
-  const total = Object.keys(studentsData).length;
-  const ausentes = total - presentes;
-  const rate = total > 0 ? Math.round((presentes/total)*100) : 0;
-  
-  document.getElementById('stat-presentes').textContent = presentes;
-  document.getElementById('stat-ausentes').textContent = ausentes;
-  document.getElementById('attendance-rate').textContent = rate + '%';
-}
-
-function populateStudentSelects() {
-  const students = Object.values(studentsData).sort((a,b) => a.apellido.localeCompare(b.apellido));
-  const select = document.getElementById('incident-student');
-  const filter = document.getElementById('incident-filter');
-  
-  // Guardar selección actual
-  const currentStudent = select.value;
-  const currentFilter = filter.value;
-  
-  select.innerHTML = '<option value="">Seleccionar...</option>' + 
-    students.map(s => `<option value="${s.carnet}">${s.apellido}, ${s.nombre} (${s.carnet})</option>`).join('');
-  
-  filter.innerHTML = '<option value="">Todos los estudiantes</option>' + 
-    students.map(s => `<option value="${s.carnet}">${s.apellido}, ${s.nombre}</option>`).join('');
-  
-  // Restaurar selección si existe
-  if (currentStudent) select.value = currentStudent;
-  if (currentFilter) filter.value = currentFilter;
-}
-
-// ===================== FILTROS Y BÚSQUEDA =====================
-function filterReport() {
-  renderReportTable();
-}
-
-function sortStudents() {
-  const sortBy = document.getElementById('student-sort').value;
-  const students = Object.values(studentsData);
-  
-  students.sort((a,b) => {
-    if (sortBy === 'apellido') return a.apellido.localeCompare(b.apellido);
-    if (sortBy === 'nombre') return a.nombre.localeCompare(b.nombre);
-    if (sortBy === 'carnet') return a.carnet.localeCompare(b.carnet);
-    return 0;
+    snap.forEach(child => {
+      const d = child.val();
+      const fecha = d.timestamp ? new Date(d.timestamp).toISOString().split('T')[0] : '';
+      if (fecha === today) accesosHoy[child.key] = d;
+    });
+    updateDashboard();
+    renderReport();
   });
-  
-  renderStudentsTable();
-}
 
-// ===================== REGISTRO REMOTO - NUEVO =====================
-function setupRemoteEnroll() {
-  // Toggle campos según tipo
-  document.getElementById('re-tipousuario').addEventListener('change', function(e) {
-    const isEstudiante = e.target.value === 'estudiante';
-    document.getElementById('campos-estudiante').style.display = isEstudiante ? 'block' : 'none';
-    document.getElementById('campos-maestro').style.display = isEstudiante ? 'none' : 'block';
-    updateRemoteSlot();
+  // Escuchar incidencias
+  db.ref('incidencias').orderByChild('timestamp').on('value', snap => {
+    incidencias = [];
+    snap.forEach(c => incidencias.push(c.val()));
+    renderIncidencias();
+    document.getElementById('sIncidencias').textContent = incidencias.filter(i => new Date(i.timestamp).toISOString().split('T')[0]===new Date().toISOString().split('T')[0]).length;
   });
-  
-  // Submit del formulario
-  document.getElementById('remote-enroll-form').addEventListener('submit', sendRemoteEnrollment);
-  
-  // Inicializar slot
-  updateRemoteSlot();
+
+  // Mock/Carga inicial de usuarios (puedes reemplazar por db.ref('usuarios'))
+  loadMockUsers(); 
+  document.getElementById('incEst').addEventListener('change', () => document.getElementById('incForm').dataset.selected = document.getElementById('incEst').value);
+  document.getElementById('incForm').addEventListener('submit', saveIncidencia);
+  document.getElementById('rSearch').addEventListener('input', renderReport);
+  document.getElementById('rFilter').addEventListener('change', renderReport);
+  document.getElementById('searchEst').addEventListener('input', renderEstudiantes);
 }
 
-function updateRemoteSlot() {
-  const tipo = document.getElementById('re-tipousuario').value;
-  const slotMin = tipo === 'maestro' ? 1 : 16;
-  const slotMax = tipo === 'maestro' ? 15 : 115;
-  
-  // Buscar primer slot libre (simplificado - en producción consultar Firebase)
-  const occupied = tipo === 'maestro' ? 
-    Object.values(teachersData).map(t => t.slot) : 
-    Object.values(studentsData).map(s => s.slot);
-  
-  let freeSlot = -1;
-  for (let i = slotMin; i <= slotMax; i++) {
-    if (!occupied.includes(i)) { freeSlot = i; break; }
-  }
-  
-  const slotText = freeSlot > 0 ? 
-    (tipo === 'maestro' ? `M${freeSlot}` : `E${freeSlot-15}`) + ` (Slot ${freeSlot})` : 
-    'No disponible';
-    
-  document.getElementById('re-slot').value = slotText;
-  return freeSlot;
-}
-
-async function sendRemoteEnrollment(e) {
-  e.preventDefault();
-  
-  const tipo = document.getElementById('re-tipousuario').value;
-  const slot = updateRemoteSlot();
-  
-  if (slot === -1) {
-    showRemoteStatus('❌ No hay slots disponibles para ' + (tipo === 'maestro' ? 'maestros' : 'estudiantes'), 'danger');
-    return;
-  }
-  
-  const requestData = {
-    action: "enroll_user",
-    slot: slot,
-    tipo: tipo,
-    nombre: document.getElementById('re-nombre').value.trim(),
-    apellido: document.getElementById('re-apellido').value.trim(),
-    celular: (tipo === 'maestro') ? 
-      document.getElementById('re-celular-m').value.trim() : 
-      document.getElementById('re-celular').value.trim(),
-    materia: (tipo === 'maestro') ? document.getElementById('re-materia').value.trim() : "",
-    carnet: (tipo === 'estudiante') ? document.getElementById('re-carnet').value.trim() : "",
-    tutor: (tipo === 'estudiante') ? document.getElementById('re-tutor').value.trim() : "",
-    domicilio: (tipo === 'estudiante') ? document.getElementById('re-domicilio').value.trim() : "",
-    timestamp: Date.now(),
-    estado: "pendiente",
-    device_target: "ESP32-Biometrico-v3.5"
+// 💾 MOCK DATA (REEMPLAZAR CON FIREBASE REAL SI LO TIENES)
+function loadMockUsers() {
+  estudiantes = {
+    "E001": {nombre:"Juan", apellido:"Pérez", carnet:"2024001", tutor:"María Pérez", celular:"7510047NF"},
+    "E002": {nombre:"Ana", apellido:"López", carnet:"2024002", tutor:"Carlos López", celular:"7510048NG"}
   };
-  
-  const requestID = "req_" + Date.now();
-  
-  try {
-    showRemoteStatus('⏳ Enviando solicitud al dispositivo...', 'info');
-    document.getElementById('btn-remote-send').disabled = true;
-    
-    // Escribir comando en Firebase
-    await db.ref('remote_commands/' + requestID).set(requestData);
-    
-    // Escuchar resultado
-    listenForResult(requestID);
-    
-    showRemoteStatus('📡 Solicitud enviada. El ESP32 mostrará "Pon dedo". Esperando captura...', 'info');
-    
-  } catch (error) {
-    console.error('Error sending remote enroll:', error);
-    showRemoteStatus('❌ Error de conexión: ' + error.message, 'danger');
-    document.getElementById('btn-remote-send').disabled = false;
-  }
+  maestros = {
+    "M01": {nombre:"Prof. García", materia:"Matemáticas", celular:"7510050NH"},
+    "M02": {nombre:"Prof. Ruiz", materia:"Historia", celular:"7510051NI"}
+  };
+  renderGestion();
+  updateDropdowns();
 }
 
-function listenForResult(requestID) {
-  // Limpiar listener anterior
-  if (remoteRequestListener) {
-    db.ref('remote_results/' + remoteRequestListener).off('value');
-  }
-  
-  remoteRequestListener = requestID;
-  
-  db.ref('remote_results/' + requestID).on('value', (snapshot) => {
-    const result = snapshot.val();
-    if (result) {
-      if (result.success) {
-        showRemoteStatus('✅ <strong>¡Éxito!</strong> ' + result.message, 'success');
-        // Recargar datos después de 2 segundos
-        setTimeout(() => {
-          loadStudents();
-          loadTeachers();
-          cancelRemoteEnroll();
-        }, 2000);
-      } else {
-        showRemoteStatus('❌ Error: ' + result.message, 'danger');
-        document.getElementById('btn-remote-send').disabled = false;
-      }
-      // Detener listener después de recibir resultado
-      setTimeout(() => {
-        db.ref('remote_results/' + requestID).off('value');
-        remoteRequestListener = null;
-      }, 5000);
-    }
-  });
-  
-  // Timeout de 3 minutos
-  setTimeout(() => {
-    if (remoteRequestListener === requestID) {
-      db.ref('remote_results/' + requestID).off('value');
-      remoteRequestListener = null;
-      showRemoteStatus('⏰ Timeout: No se recibió respuesta del dispositivo', 'warning');
-      document.getElementById('btn-remote-send').disabled = false;
-    }
-  }, 180000);
+// 📊 DASHBOARD
+function updateDashboard() {
+  const regs = Object.values(accesosHoy);
+  const presentes = regs.filter(r => r.estado === 'ASISTIO').length;
+  const denegados = regs.filter(r => r.estado === 'DENEGADO').length;
+  document.getElementById('sPresentes').textContent = presentes;
+  document.getElementById('sAusentes').textContent = denegados;
+  document.getElementById('sTotal').textContent = Object.keys(estudiantes).length + Object.keys(maestros).length;
+
+  const last = regs.sort((a,b)=>(b.timestamp_ms||0)-(a.timestamp_ms||0))[0];
+  const box = document.getElementById('lastRecord');
+  if (last) {
+    box.innerHTML = `
+      <div class="d-flex align-items-center justify-content-center gap-3">
+        <div class="fs-4 fw-bold">${last.nombre} ${last.apellido}</div>
+        <span class="badge ${last.estado==='ASISTIO'?'bg-success':'bg-danger'} fs-6">${last.estado}</span>
+        <small class="text-muted">${new Date(last.timestamp).toLocaleTimeString('es-PE')}</small>
+      </div>`;
+  } else box.innerHTML = '<p class="text-muted mb-0">Esperando registros del ESP32...</p>';
 }
 
-function showRemoteStatus(message, type) {
-  const statusDiv = document.getElementById('re-status');
-  const statusText = document.getElementById('re-status-text');
-  
-  statusDiv.className = `alert alert-${type}`;
-  statusDiv.classList.remove('d-none');
-  statusText.innerHTML = message;
+// 👥 GESTIÓN
+function renderGestion() {
+  renderMaestros(); renderEstudiantes();
+  document.getElementById('mCount').textContent = Object.keys(maestros).length;
+  document.getElementById('eCount').textContent = Object.keys(estudiantes).length;
+}
+function renderMaestros() {
+  const tb = document.getElementById('tMaestros');
+  if(!Object.keys(maestros).length){tb.innerHTML='<tr><td colspan="5" class="text-center">Sin datos</td></tr>';return;}
+  tb.innerHTML = Object.entries(maestros).map(([id,m])=>{
+    const st = accesosHoy[Object.keys(accesosHoy).find(k=>accesosHoy[k].celular===m.celular)]?.estado;
+    const bClass = st==='ASISTIO'?'badge-asistio': st==='DENEGADO'?'badge-denegado':'bg-light text-muted';
+    return `<tr><td><strong>${id}</strong></td><td>${m.nombre}</td><td>${m.materia}</td><td>${m.celular}</td><td><span class="badge-status ${bClass}">${st||'Sin marcar'}</span></td></tr>`;
+  }).join('');
+}
+function renderEstudiantes() {
+  const term = document.getElementById('searchEst').value.toLowerCase();
+  const tb = document.getElementById('tEstudiantes');
+  const list = Object.entries(estudiantes).filter(([,e])=> e.nombre.toLowerCase().includes(term) || e.apellido.toLowerCase().includes(term) || e.carnet.toLowerCase().includes(term));
+  if(!list.length){tb.innerHTML='<tr><td colspan="5" class="text-center">No se encontraron</td></tr>';return;}
+  tb.innerHTML = list.map(([id,e])=>{
+    const st = accesosHoy[Object.keys(accesosHoy).find(k=>accesosHoy[k].carnet===e.carnet)]?.estado;
+    const bClass = st==='ASISTIO'?'badge-asistio': st==='DENEGADO'?'badge-denegado':'bg-light text-muted';
+    return `<tr><td><strong>${e.carnet}</strong></td><td>${e.nombre}</td><td>${e.apellido}</td><td>${e.tutor}</td><td><span class="badge-status ${bClass}">${st||'Ausente'}</span></td></tr>`;
+  }).join('');
 }
 
-function cancelRemoteEnroll() {
-  if (remoteRequestListener) {
-    db.ref('remote_results/' + remoteRequestListener).off('value');
-    remoteRequestListener = null;
-  }
-  document.getElementById('remote-enroll-form').reset();
-  document.getElementById('re-status').classList.add('d-none');
-  document.getElementById('btn-remote-send').disabled = false;
-  updateRemoteSlot();
-}
+// 📋 REPORTES
+function renderReport() {
+  const term = document.getElementById('rSearch').value.toLowerCase();
+  const filter = document.getElementById('rFilter').value;
+  const tb = document.getElementById('tReport');
+  let list = Object.values(accesosHoy).filter(r=>{
+    const matchTerm = (r.nombre||'').toLowerCase().includes(term) || (r.prefijo||'').toLowerCase().includes(term);
+    return (filter==='all' || r.estado===filter) && matchTerm;
+  }).sort((a,b)=>(b.timestamp_ms||0)-(a.timestamp_ms||0));
 
-// ===================== INCIDENCIAS =====================
-document.getElementById('incident-form').addEventListener('submit', async (e) => {
+  if(!list.length){tb.innerHTML='<tr><td colspan="7" class="text-center">Sin registros hoy</td></tr>';updateReportStats(0,0,0);return;}
+  tb.innerHTML = list.map((r,i)=>`<tr><td>${i+1}</td><td>${r.prefijo||'-'}</td><td>${r.tipo||'-'}</td><td>${r.nombre} ${r.apellido}</td><td>${new Date(r.timestamp).toLocaleTimeString('es-PE')}</td><td>${r.confianza||'-'}</td><td><span class="badge-status ${r.estado==='ASISTIO'?'badge-asistio':'badge-denegado'}">${r.estado}</span></td></tr>`).join('');
+  updateReportStats(list.filter(r=>r.estado==='ASISTIO').length, list.filter(r=>r.estado==='DENEGADO').length, list.length);
+}
+function updateReportStats(p,d,t){document.getElementById('rP').textContent=p;document.getElementById('rD').textContent=d;document.getElementById('rAvg').textContent=t?Math.round((p/t)*100)+'%':'0%';}
+
+// 📝 BITÁCORA
+function updateDropdowns(){
+  const sel = document.getElementById('incEst');
+  sel.innerHTML = '<option value="">Seleccionar...</option>' + Object.entries(estudiantes).map(([id,e])=>`<option value="${e.carnet}">${e.apellido}, ${e.nombre} (${e.carnet})</option>`).join('');
+  document.getElementById('incFilter').innerHTML = '<option value="all">Todos</option>' + Object.entries(estudiantes).map(([id,e])=>`<option value="${e.carnet}">${e.apellido}, ${e.nombre}</option>`).join('');
+  document.getElementById('incFilter').addEventListener('change', renderIncidencias);
+}
+function saveIncidencia(e){
   e.preventDefault();
-  
-  const carnet = document.getElementById('incident-student').value;
-  const tipo = document.getElementById('incident-type').value;
-  const notas = document.getElementById('incident-notes').value;
-  
-  if (!carnet) { alert('Selecciona un estudiante'); return; }
-  
-  try {
-    const student = studentsData[carnet];
-    if (!student) throw new Error('Estudiante no encontrado');
-    
-    await db.ref('incidencias').push({
-      carnet: carnet,
-      nombre: student.nombre,
-      apellido: student.apellido,
-      tipo: tipo,
-      observaciones: notas,
-      timestamp: new Date().toISOString(),
-      timestamp_ms: Date.now(),
-      registrado_por: currentUser.email
-    });
-    
-    alert('✅ Incidencia registrada');
-    document.getElementById('incident-form').reset();
-    loadIncidents();
-    
-  } catch (error) {
-    console.error('Error saving incident:', error);
-    alert('❌ Error: ' + error.message);
-  }
-});
-
-async function loadIncidents() {
-  const filter = document.getElementById('incident-filter').value;
-  const tbody = document.getElementById('incidents-table');
-  
-  try {
-    let query = db.ref('incidencias').orderByChild('timestamp_ms').limitToLast(50);
-    const snapshot = await query.once('value');
-    let incidents = [];
-    
-    snapshot.forEach(child => {
-      const data = child.val();
-      if (!filter || data.carnet === filter) {
-        incidents.push(data);
-      }
-    });
-    
-    incidents.reverse();
-    
-    if (incidents.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin incidencias registradas</td></tr>';
-      return;
-    }
-    
-    tbody.innerHTML = incidents.map(inc => {
-      const fecha = new Date(inc.timestamp).toLocaleString('es-PE');
-      const tipoLabel = {
-        'atraso': '🕐 Atraso',
-        'indisciplina': '⚠️ Indisciplina',
-        'tarea': '📚 Falta Tarea',
-        'no-expuso': '🎤 No Expuso',
-        'licencia': '📋 Licencia',
-        'celular': '📱 Celular',
-        'destaque': '⭐ Destaque',
-        'participacion': '🙋 Participación'
-      }[inc.tipo] || inc.tipo;
-      
-      return `<tr>
-        <td><small>${fecha}</small></td>
-        <td><strong>${inc.apellido}, ${inc.nombre}</strong><br><small>${inc.carnet}</small></td>
-        <td>${tipoLabel}</td>
-        <td><small>${inc.observaciones || '---'}</small></td>
-      </tr>`;
-    }).join('');
-    
-  } catch (error) {
-    console.error('Error loading incidents:', error);
-    tbody.innerHTML = '<tr><td colspan="4" class="text-danger">Error cargando datos</td></tr>';
-  }
+  const carnet = document.getElementById('incEst').value;
+  const tipo = document.getElementById('incType').value;
+  const obs = document.getElementById('incNotes').value;
+  if(!carnet) return alert('Selecciona un estudiante');
+  const est = Object.values(estudiantes).find(e=>e.carnet===carnet);
+  db.ref('incidencias').push({carnet, tipo, observaciones:obs, timestamp:new Date().toISOString(), timestamp_ms:Date.now(), registrado_por:currentUser.email});
+  e.target.reset(); alert('✅ Incidencia guardada');
+}
+function renderIncidencias(){
+  const filter = document.getElementById('incFilter').value;
+  const tb = document.getElementById('tIncidencias');
+  let list = incidencias.filter(i=>filter==='all'||i.carnet===filter).reverse().slice(0,50);
+  if(!list.length){tb.innerHTML='<tr><td colspan="4" class="text-center">Sin registros</td></tr>';return;}
+  const icons = {atraso:'🕐',indisciplina:'⚠️',tarea:'📚',licencia:'📋',destaque:'⭐'};
+  tb.innerHTML = list.map(i=>`<tr><td><small>${new Date(i.timestamp).toLocaleString('es-PE')}</small></td><td>${i.carnet} - ${Object.values(estudiantes).find(e=>e.carnet===i.carnet)?.apellido||'?'}</td><td>${icons[i.tipo]||''} ${i.tipo}</td><td>${i.observaciones||'-'}</td></tr>`).join('');
 }
 
-// ===================== UTILIDADES =====================
-function editStudent(carnet) {
-  alert('Función de edición: Implementar modal con formulario pre-cargado');
-}
-
-function deleteStudent(carnet) {
-  if (!confirm(`¿Eliminar permanentemente al estudiante ${carnet}?`)) return;
-  
-  db.ref('usuarios/estudiantes/' + carnet).remove()
-    .then(() => {
-      alert('✅ Estudiante eliminado');
-      loadStudents();
-    })
-    .catch(error => {
-      console.error('Error deleting:', error);
-      alert('❌ Error: ' + error.message);
-    });
-}
-
-function exportCSV() {
-  const rows = [['Carnet','Apellido','Nombre','Hora','Estado','Observaciones']];
-  const data = document.querySelectorAll('#report-table tr');
-  
-  data.forEach(row => {
-    const cells = row.querySelectorAll('td');
-    if (cells.length === 7) {
-      rows.push(Array.from(cells).map(c => c.textContent.trim()));
-    }
+// 📥 EXPORTAR CSV
+function exportCSV(){
+  let rows = [['#','Prefijo','Tipo','Nombre','Hora','Confianza','Estado']];
+  document.querySelectorAll('#tReport tr').forEach(tr=>{
+    const cells = tr.querySelectorAll('td');
+    if(cells.length===7) rows.push(Array.from(cells).map(c=>c.textContent.trim()));
   });
-  
-  const csv = rows.map(r => r.map(c => `"${c.replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob = new Blob(['\ufeff'+csv], {type: 'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `reporte_${new Date().toISOString().split('T')[0]}.csv`;
-  a.click();
+  const csv = rows.map(r=>r.map(c=>`"${c.replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));
+  a.download = `reporte_${new Date().toISOString().split('T')[0]}.csv`; a.click();
 }
 
-function exportPDF() {
-  alert('Para exportar PDF: Usa la función "Imprimir" y selecciona "Guardar como PDF"');
-  window.print();
+// 🔄 REFRESH
+function refreshData(){
+  db.ref('accesos').once('value', s=>{
+    accesosHoy={};
+    const today=new Date().toISOString().split('T')[0];
+    s.forEach(c=>{const d=c.val();if(new Date(d.timestamp).toISOString().split('T')[0]===today)accesosHoy[c.key]=d;});
+    updateDashboard(); renderReport();
+  });
 }
-
-// ===================== EVENTOS ADICIONALES =====================
-document.getElementById('incident-filter').addEventListener('change', loadIncidents);
-document.getElementById('report-date').textContent = new Date().toLocaleDateString('es-PE');
-
-// Cargar incidencias al cambiar de tab
-document.querySelector('a[href="#tab-bitacora"]').addEventListener('shown.bs.tab', loadIncidents);
 </script>
-
 </body>
 </html>
