@@ -1,0 +1,2827 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TorreScan - Sistema de Asistencia Biométrica v3.0</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        torre: { 50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
+
+        * { font-family: 'Inter', sans-serif; }
+        .font-display { font-family: 'Playfair Display', serif; }
+
+        /* ===== SCROLLBAR PERSONALIZADA ===== */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+        .dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* ===== GLASS & EFECTOS ===== */
+        .glass { 
+            background: rgba(255,255,255,0.75); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255,255,255,0.3); 
+        }
+        .dark .glass { 
+            background: rgba(17,24,39,0.75); 
+            border: 1px solid rgba(255,255,255,0.08); 
+        }
+
+        .card-premium {
+            background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.4);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .dark .card-premium {
+            background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(30,41,59,0.7) 100%);
+            border: 1px solid rgba(255,255,255,0.06);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+        }
+        .card-premium:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -10px rgba(14,165,233,0.15);
+            border-color: rgba(14,165,233,0.2);
+        }
+        .dark .card-premium:hover {
+            box-shadow: 0 20px 40px -10px rgba(56,189,248,0.15);
+            border-color: rgba(56,189,248,0.2);
+        }
+
+        /* ===== ANIMACIONES ===== */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+        .slide-in-right { animation: slideInRight 0.3s ease-out forwards; }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .pulse-glow { animation: pulseGlow 2s ease-in-out infinite; }
+        @keyframes pulseGlow { 0%,100% { box-shadow: 0 0 5px rgba(14,165,233,0.3); } 50% { box-shadow: 0 0 20px rgba(14,165,233,0.6); } }
+        .dark .pulse-glow { animation: pulseGlowDark 2s ease-in-out infinite; }
+        @keyframes pulseGlowDark { 0%,100% { box-shadow: 0 0 5px rgba(56,189,248,0.2); } 50% { box-shadow: 0 0 20px rgba(56,189,248,0.5); } }
+
+        /* ===== SKELETON LOADING ===== */
+        .skeleton {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: skeleton-loading 1.5s infinite;
+            border-radius: 6px;
+        }
+        .dark .skeleton {
+            background: linear-gradient(90deg, #334155 25%, #475569 50%, #334155 75%);
+            background-size: 200% 100%;
+        }
+        @keyframes skeleton-loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* ===== ESTADOS ===== */
+        .status-asistio { background: #dcfce7; color: #166534; }
+        .dark .status-asistio { background: #14532d; color: #86efac; }
+        .status-ausente { background: #fee2e2; color: #991b1b; }
+        .dark .status-ausente { background: #7f1d1d; color: #fca5a5; }
+        .status-licencia { background: #e0e7ff; color: #3730a3; }
+        .dark .status-licencia { background: #312e81; color: #a5b4fc; }
+
+        /* ===== AVATARES CON INICIALES ===== */
+        .avatar-inicial {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 14px;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+
+        /* ===== SPARKLINE ===== */
+        .sparkline-container { width: 80px; height: 30px; }
+
+        /* ===== HEATMAP ===== */
+        .heatmap-cell {
+            width: 14px; height: 14px;
+            border-radius: 3px;
+            transition: all 0.2s;
+        }
+        .heatmap-cell:hover { transform: scale(1.3); z-index: 10; }
+
+        /* ===== MODAL ===== */
+        .modal-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); }
+
+        /* ===== TOAST ===== */
+        .toast-enter { transform: translateY(100px) scale(0.9); opacity: 0; }
+        .toast-enter-active { transform: translateY(0) scale(1); opacity: 1; transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .toast-exit { transform: translateY(20px); opacity: 0; transition: all 0.3s ease-in; }
+
+        /* ===== KIOSK MODE ===== */
+        .kiosk-mode {
+            position: fixed; inset: 0; z-index: 100;
+            background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 50%, #0ea5e9 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .kiosk-card {
+            background: rgba(255,255,255,0.95);
+            border-radius: 32px;
+            padding: 60px;
+            text-align: center;
+            box-shadow: 0 40px 80px rgba(0,0,0,0.3);
+            animation: kioskPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes kioskPop { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* ===== TAB ACTIVE ===== */
+        .tab-active { 
+            border-bottom: 3px solid #0ea5e9; 
+            color: #0ea5e9; 
+            font-weight: 600; 
+        }
+        .dark .tab-active { 
+            border-bottom-color: #38bdf8; 
+            color: #38bdf8; 
+        }
+
+        /* ===== FINGERPRINT ANIMATION ===== */
+        .fingerprint-container { width: 120px; height: 120px; position: relative; margin: 0 auto; }
+        .fingerprint-svg { width: 100%; height: 100%; }
+        .fingerprint-line {
+            fill: none; stroke: #0ea5e9; stroke-width: 2.5;
+            stroke-linecap: round; stroke-dasharray: 200; stroke-dashoffset: 200;
+            animation: drawLine 2s ease-in-out forwards; opacity: 0.3;
+        }
+        .dark .fingerprint-line { stroke: #38bdf8; }
+        .fingerprint-line.active { opacity: 1; filter: drop-shadow(0 0 3px #0ea5e9); }
+        .dark .fingerprint-line.active { filter: drop-shadow(0 0 3px #38bdf8); }
+        @keyframes drawLine { to { stroke-dashoffset: 0; } }
+        .fingerprint-center {
+            fill: none; stroke: #0ea5e9; stroke-width: 3;
+            stroke-dasharray: 100; stroke-dashoffset: 100;
+            animation: drawCenter 1.5s ease-in-out 2s forwards;
+        }
+        .dark .fingerprint-center { stroke: #38bdf8; }
+        @keyframes drawCenter { to { stroke-dashoffset: 0; } }
+        .fingerprint-glow {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px; height: 80px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(14,165,233,0.3) 0%, transparent 70%);
+            animation: glowPulse 2s ease-in-out infinite; pointer-events: none;
+        }
+        @keyframes glowPulse {
+            0%,100% { transform: translate(-50%,-50%) scale(1); opacity: 0.5; }
+            50% { transform: translate(-50%,-50%) scale(1.2); opacity: 0.8; }
+        }
+        .scan-line {
+            position: absolute; top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #0ea5e9, transparent);
+            animation: scanMove 2.5s ease-in-out infinite; opacity: 0.6;
+        }
+        @keyframes scanMove { 0% { top: 0; } 50% { top: 100%; } 100% { top: 0; } }
+
+        /* ===== EMPTY STATE ===== */
+        .empty-state-icon {
+            width: 80px; height: 80px;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            border-radius: 24px;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 16px;
+        }
+        .dark .empty-state-icon {
+            background: linear-gradient(135deg, #1e3a5f 0%, #0c4a6e 100%);
+        }
+
+        /* ===== ROW ACTIONS ===== */
+        .row-actions {
+            opacity: 0; transform: translateX(10px);
+            transition: all 0.2s ease;
+        }
+        tr:hover .row-actions {
+            opacity: 1; transform: translateX(0);
+        }
+
+        /* ===== TIMELINE ===== */
+        .timeline-line {
+            position: absolute; left: 15px; top: 0; bottom: 0;
+            width: 2px; background: linear-gradient(to bottom, #0ea5e9, #38bdf8);
+        }
+        .timeline-dot {
+            width: 12px; height: 12px; border-radius: 50%;
+            background: #0ea5e9; border: 3px solid white;
+            box-shadow: 0 0 0 3px rgba(14,165,233,0.2);
+        }
+        .dark .timeline-dot { border-color: #1e293b; }
+
+        /* ===== SEARCH DROPDOWN ===== */
+        .search-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0;
+            background: white; border: 1px solid #e2e8f0;
+            border-radius: 12px; margin-top: 8px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-height: 300px; overflow-y: auto;
+            z-index: 50; display: none;
+        }
+        .dark .search-dropdown {
+            background: #1e293b; border-color: #334155;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        .search-dropdown.active { display: block; animation: fadeIn 0.2s ease-out; }
+
+        /* ===== MODO PANTALLA COMPLETA ===== */
+        .fullscreen-btn {
+            position: fixed; bottom: 20px; right: 20px;
+            z-index: 40;
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            color: white; border: none;
+            box-shadow: 0 10px 30px rgba(14,165,233,0.4);
+            cursor: pointer; transition: all 0.3s;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+        }
+        .fullscreen-btn:hover { transform: scale(1.1); box-shadow: 0 15px 40px rgba(14,165,233,0.5); }
+
+        /* ===== COUNT UP ANIMATION ===== */
+        .count-up { display: inline-block; }
+
+        /* ===== BADGE PING ===== */
+        .badge-ping {
+            position: relative;
+        }
+        .badge-ping::after {
+            content: ''; position: absolute; top: -2px; right: -2px;
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #22c55e; border: 2px solid white;
+            animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        .dark .badge-ping::after { border-color: #1e293b; }
+        @keyframes ping {
+            75%, 100% { transform: scale(2); opacity: 0; }
+        }
+
+        /* ===== CHIP FILTROS ===== */
+        .filter-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 14px; border-radius: 20px;
+            font-size: 13px; font-weight: 500;
+            cursor: pointer; transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .filter-chip.active {
+            background: #e0f2fe; color: #0369a1; border-color: #7dd3fc;
+        }
+        .dark .filter-chip.active {
+            background: #0c4a6e; color: #7dd3fc; border-color: #0ea5e9;
+        }
+        .filter-chip:not(.active) {
+            background: #f1f5f9; color: #64748b; border-color: #e2e8f0;
+        }
+        .dark .filter-chip:not(.active) {
+            background: #334155; color: #94a3b8; border-color: #475569;
+        }
+
+        /* ===== RICH TEXT BITACORA ===== */
+        .bitacora-emoji { font-size: 1.2em; margin-right: 6px; }
+        .bitacora-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 10px; border-radius: 12px;
+            font-size: 12px; font-weight: 600;
+        }
+
+        /* ===== RESPONSIVE TABLE ===== */
+        .table-responsive { overflow-x: auto; }
+        .table-responsive::-webkit-scrollbar { height: 6px; }
+        .table-responsive::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        /* ===== STICKY TABLE HEADER ===== */
+        .sticky-header thead {
+            position: sticky; top: 0;
+            z-index: 10;
+        }
+
+        /* ===== PROGRESS RING ===== */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s ease-in-out;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-h-screen transition-colors duration-300">
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white dark:bg-gray-900">
+        <div class="fingerprint-container mb-6">
+            <div class="fingerprint-glow"></div>
+            <div class="scan-line"></div>
+            <svg class="fingerprint-svg" viewBox="0 0 100 100">
+                <path class="fingerprint-line" style="animation-delay:0s" d="M50 15 C70 15, 85 30, 85 50 C85 70, 70 85, 50 85 C30 85, 15 70, 15 50 C15 30, 30 15, 50 15"/>
+                <path class="fingerprint-line" style="animation-delay:0.2s" d="M50 22 C65 22, 78 35, 78 50 C78 65, 65 78, 50 78 C35 78, 22 65, 22 50 C22 35, 35 22, 50 22"/>
+                <path class="fingerprint-line" style="animation-delay:0.4s" d="M50 29 C60 29, 71 38, 71 50 C71 62, 60 71, 50 71 C40 71, 29 62, 29 50 C29 38, 40 29, 50 29"/>
+                <path class="fingerprint-line" style="animation-delay:0.6s" d="M50 36 C57 36, 64 42, 64 50 C64 58, 57 64, 50 64 C43 64, 36 58, 36 50 C36 42, 43 36, 50 36"/>
+                <path class="fingerprint-line fingerprint-center" d="M50 43 C54 43, 57 46, 57 50 C57 54, 54 57, 50 57 C46 57, 43 54, 43 50 C43 46, 46 43, 50 43"/>
+                <path class="fingerprint-line" style="animation-delay:0.1s" d="M25 50 Q25 35, 35 25"/>
+                <path class="fingerprint-line" style="animation-delay:0.3s" d="M30 50 Q30 40, 40 30"/>
+                <path class="fingerprint-line" style="animation-delay:0.5s" d="M35 50 Q35 42, 42 35"/>
+                <path class="fingerprint-line" style="animation-delay:0.15s" d="M75 50 Q75 35, 65 25"/>
+                <path class="fingerprint-line" style="animation-delay:0.35s" d="M70 50 Q70 40, 60 30"/>
+                <path class="fingerprint-line" style="animation-delay:0.55s" d="M65 50 Q65 42, 58 35"/>
+                <path class="fingerprint-line" style="animation-delay:0.7s" d="M30 60 Q35 70, 45 75"/>
+                <path class="fingerprint-line" style="animation-delay:0.8s" d="M35 55 Q40 65, 48 70"/>
+                <path class="fingerprint-line" style="animation-delay:0.75s" d="M70 60 Q65 70, 55 75"/>
+                <path class="fingerprint-line" style="animation-delay:0.85s" d="M65 55 Q60 65, 52 70"/>
+            </svg>
+        </div>
+        <p class="text-torre-600 dark:text-torre-400 font-semibold text-lg">TorreScan</p>
+        <p class="text-gray-400 text-sm mt-1">Conectando con Firebase...</p>
+        <p id="loadingStatus" class="text-xs text-gray-400 mt-2">Cargando datos biométricos</p>
+    </div>
+
+    <!-- Kiosk Mode Overlay -->
+    <div id="kioskOverlay" class="kiosk-mode hidden">
+        <div class="kiosk-card max-w-lg w-full mx-4">
+            <div class="w-24 h-24 bg-gradient-to-br from-torre-400 to-torre-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                <i class="fas fa-fingerprint text-white text-4xl"></i>
+            </div>
+            <h2 id="kioskNombre" class="text-3xl font-bold text-gray-800 mb-2">Esperando...</h2>
+            <p id="kioskDetalle" class="text-gray-500 text-lg mb-6">Acerca tu huella al sensor</p>
+            <div id="kioskStatus" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gray-100 text-gray-600 font-semibold">
+                <span class="w-3 h-3 rounded-full bg-gray-400"></span>
+                Listo para escanear
+            </div>
+        </div>
+        <button onclick="toggleKioskMode()" class="absolute top-6 right-6 text-white/70 hover:text-white text-sm flex items-center gap-2">
+            <i class="fas fa-times"></i> Salir del modo Kiosk
+        </button>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 z-40 hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-md w-full p-8 transform transition-all slide-in-right">
+            <div class="text-center mb-6">
+                <div class="fingerprint-container w-20 h-20 mx-auto mb-4">
+                    <div class="fingerprint-glow" style="width:60px;height:60px;"></div>
+                    <svg class="fingerprint-svg" viewBox="0 0 100 100">
+                        <path class="fingerprint-line" style="animation-delay:0s" d="M50 15 C70 15, 85 30, 85 50 C85 70, 70 85, 50 85 C30 85, 15 70, 15 50 C15 30, 30 15, 50 15"/>
+                        <path class="fingerprint-line" style="animation-delay:0.2s" d="M50 22 C65 22, 78 35, 78 50 C78 65, 65 78, 50 78 C35 78, 22 65, 22 50 C22 35, 35 22, 50 22"/>
+                        <path class="fingerprint-line" style="animation-delay:0.4s" d="M50 29 C60 29, 71 38, 71 50 C71 62, 60 71, 50 71 C40 71, 29 62, 29 50 C29 38, 40 29, 50 29"/>
+                        <path class="fingerprint-line fingerprint-center" d="M50 43 C54 43, 57 46, 57 50 C57 54, 54 57, 50 57 C46 57, 43 54, 43 50 C43 46, 46 43, 50 43"/>
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white font-display">Acceso Administrador</h2>
+                <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Bitácora - TorreScan</p>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Correo electrónico</label>
+                    <div class="relative">
+                        <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="email" id="loginEmail" class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-torre-500 focus:border-transparent outline-none transition" placeholder="admin@torrescan.edu">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Contraseña</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="password" id="loginPassword" class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-torre-500 focus:border-transparent outline-none transition" placeholder="••••••••">
+                    </div>
+                </div>
+                <p id="loginError" class="text-red-500 text-sm hidden flex items-center gap-1">
+                    <i class="fas fa-exclamation-circle"></i> Credenciales incorrectas
+                </p>
+                <button type="submit" class="w-full bg-gradient-to-r from-torre-600 to-torre-700 hover:from-torre-700 hover:to-torre-800 text-white font-semibold py-3 rounded-lg transition duration-200 flex items-center justify-center gap-2 shadow-lg shadow-torre-500/30">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                </button>
+            </form>
+            <button onclick="closeLoginModal()" class="w-full mt-4 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-sm transition">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="glass sticky top-0 z-30 border-b border-gray-200 dark:border-gray-700/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-torre-500 to-torre-700 rounded-xl flex items-center justify-center shadow-lg pulse-glow">
+                        <i class="fas fa-fingerprint text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold bg-gradient-to-r from-torre-600 to-torre-800 bg-clip-text text-transparent dark:from-torre-400 dark:to-torre-200 font-display">TorreScan</h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 -mt-0.5">Sistema Biométrico v3.0</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                        <span id="firebaseStatus" class="pulse-dot bg-green-500"></span>
+                        <span id="firebaseText" class="text-xs text-gray-600 dark:text-gray-400">Conectado</span>
+                    </div>
+                    <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
+                        <i class="far fa-clock text-torre-500 text-sm"></i>
+                        <span id="liveClock" class="text-sm font-mono font-semibold text-gray-700 dark:text-gray-300">--:--:--</span>
+                    </div>
+                    <button onclick="toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition text-gray-600 dark:text-gray-400">
+                        <i id="darkModeIcon" class="fas fa-moon"></i>
+                    </button>
+                    <div id="adminSection" class="hidden items-center gap-2">
+                        <span class="px-3 py-1 rounded-full bg-gradient-to-r from-torre-100 to-torre-200 dark:from-torre-900/50 dark:to-torre-800/50 text-torre-700 dark:text-torre-300 text-xs font-semibold border border-torre-200 dark:border-torre-700">
+                            <i class="fas fa-shield-alt mr-1"></i>Admin
+                        </span>
+                        <button onclick="logoutAdmin()" class="p-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500 transition" title="Cerrar sesión">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700/50 sticky top-16 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex gap-1 overflow-x-auto scroll-hide">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn tab-active px-4 py-3 text-sm font-medium whitespace-nowrap transition flex items-center gap-2">
+                    <i class="fas fa-chart-pie"></i> Panel Principal
+                </button>
+                <button onclick="switchTab('gestion')" id="tab-gestion" class="tab-btn px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap hover:text-gray-700 dark:hover:text-gray-300 transition flex items-center gap-2">
+                    <i class="fas fa-users"></i> Gestión
+                </button>
+                <button onclick="switchTab('reportes')" id="tab-reportes" class="tab-btn px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap hover:text-gray-700 dark:hover:text-gray-300 transition flex items-center gap-2">
+                    <i class="fas fa-file-alt"></i> Reportes
+                </button>
+                <button onclick="switchTab('patrones')" id="tab-patrones" class="tab-btn px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap hover:text-gray-700 dark:hover:text-gray-300 transition flex items-center gap-2">
+                    <i class="fas fa-chart-bar"></i> Patrones
+                </button>
+                <button onclick="openBitacora()" id="tab-bitacora" class="tab-btn px-4 py-3 text-sm font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap transition flex items-center gap-2 opacity-60">
+                    <i class="fas fa-book"></i> Bitácora <i class="fas fa-lock text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== DASHBOARD ==================== -->
+        <div id="view-dashboard" class="fade-in">
+            <!-- Stats Cards con Progress Rings -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                <!-- Total Estudiantes -->
+                <div class="card-premium rounded-xl p-5 transition-all duration-300">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <p class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                                <i class="fas fa-user-graduate text-blue-500"></i> Total Estudiantes
+                            </p>
+                            <p id="dashTotalEst" class="text-3xl font-bold text-gray-800 dark:text-white mt-1 count-up">0</p>
+                            <p class="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                                <i class="fas fa-chart-line text-green-500"></i> Registrados en sistema
+                            </p>
+                        </div>
+                        <div class="relative">
+                            <svg width="60" height="60" viewBox="0 0 60 60">
+                                <circle cx="30" cy="30" r="26" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+                                <circle id="ringTotal" cx="30" cy="30" r="26" fill="none" stroke="#3b82f6" stroke-width="4" 
+                                    stroke-dasharray="163.36" stroke-dashoffset="0" stroke-linecap="round" class="progress-ring-circle"/>
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-users text-blue-500 text-lg"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-gray-500">Meta diaria</span>
+                            <span class="font-semibold text-blue-600">100%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 mt-1">
+                            <div class="bg-blue-500 h-1.5 rounded-full transition-all duration-1000" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Presentes Hoy -->
+                <div class="card-premium rounded-xl p-5 transition-all duration-300">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <p class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                                <i class="fas fa-check-circle text-green-500"></i> Asistieron Hoy
+                            </p>
+                            <p id="dashPresentes" class="text-3xl font-bold text-green-600 dark:text-green-400 mt-1 count-up">0</p>
+                            <p id="dashPresentesPct" class="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
+                                <i class="fas fa-arrow-up"></i> 0% del total
+                            </p>
+                        </div>
+                        <div class="relative">
+                            <svg width="60" height="60" viewBox="0 0 60 60">
+                                <circle cx="30" cy="30" r="26" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+                                <circle id="ringPresentes" cx="30" cy="30" r="26" fill="none" stroke="#22c55e" stroke-width="4" 
+                                    stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" class="progress-ring-circle"/>
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-check text-green-500 text-lg"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <canvas id="sparkPresentes" class="sparkline-container" height="30"></canvas>
+                    </div>
+                </div>
+
+                <!-- Ausentes Hoy -->
+                <div class="card-premium rounded-xl p-5 transition-all duration-300">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <p class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                                <i class="fas fa-times-circle text-red-500"></i> Ausentes Hoy
+                            </p>
+                            <p id="dashAusentes" class="text-3xl font-bold text-red-600 dark:text-red-400 mt-1 count-up">0</p>
+                            <p id="dashAusentesPct" class="text-xs text-red-600 dark:text-red-400 mt-1 flex items-center gap-1">
+                                <i class="fas fa-arrow-down"></i> 0% del total
+                            </p>
+                        </div>
+                        <div class="relative">
+                            <svg width="60" height="60" viewBox="0 0 60 60">
+                                <circle cx="30" cy="30" r="26" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+                                <circle id="ringAusentes" cx="30" cy="30" r="26" fill="none" stroke="#ef4444" stroke-width="4" 
+                                    stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" class="progress-ring-circle"/>
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <i class="fas fa-times text-red-500 text-lg"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <canvas id="sparkAusentes" class="sparkline-container" height="30"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Licencias Banner -->
+            <div id="licenciasBanner" class="hidden mb-6 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl p-4 text-white shadow-lg">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-clipboard-check text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="font-semibold">Licencias registradas hoy</p>
+                        <p class="text-sm text-indigo-100"><span id="dashLicencias">0</span> estudiantes con licencia activa</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Chart de Asistencia -->
+                <div class="lg:col-span-2 card-premium rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                            <i class="fas fa-chart-pie text-torre-500"></i> Distribución de Asistencia Hoy
+                        </h3>
+                        <div class="flex gap-2">
+                            <span class="flex items-center gap-1 text-xs text-gray-500">
+                                <span class="w-2 h-2 rounded-full bg-green-500"></span> Asistió
+                            </span>
+                            <span class="flex items-center gap-1 text-xs text-gray-500">
+                                <span class="w-2 h-2 rounded-full bg-red-500"></span> Ausente
+                            </span>
+                            <span class="flex items-center gap-1 text-xs text-gray-500">
+                                <span class="w-2 h-2 rounded-full bg-indigo-500"></span> Licencia
+                            </span>
+                        </div>
+                    </div>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Último Registro + Timeline -->
+                <div class="card-premium rounded-xl p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fas fa-bell text-torre-500"></i> Actividad Reciente
+                    </h3>
+                    <div id="lastRecord" class="text-center py-4 mb-4">
+                        <div class="empty-state-icon">
+                            <i class="fas fa-fingerprint text-torre-500 text-3xl"></i>
+                        </div>
+                        <p class="text-gray-500 dark:text-gray-400">Esperando registros...</p>
+                    </div>
+
+                    <!-- Mini Timeline -->
+                    <div class="relative pl-6">
+                        <div class="timeline-line"></div>
+                        <div id="miniTimeline" class="space-y-4">
+                            <div class="relative">
+                                <div class="timeline-dot absolute -left-[21px] top-1 bg-gray-400"></div>
+                                <div class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Sin actividad reciente</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Heatmap de Asistencia -->
+            <div class="mt-6 card-premium rounded-xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                        <i class="fas fa-calendar-alt text-torre-500"></i> Mapa de Calor - Asistencia Mensual
+                    </h3>
+                    <div class="flex items-center gap-2 text-xs text-gray-500">
+                        <span>Menos</span>
+                        <div class="flex gap-1">
+                            <div class="heatmap-cell bg-gray-200 dark:bg-gray-700"></div>
+                            <div class="heatmap-cell bg-green-200 dark:bg-green-900/40"></div>
+                            <div class="heatmap-cell bg-green-400 dark:bg-green-700"></div>
+                            <div class="heatmap-cell bg-green-600 dark:bg-green-500"></div>
+                        </div>
+                        <span>Más</span>
+                    </div>
+                </div>
+                <div id="attendanceHeatmap" class="flex flex-wrap gap-1 justify-center">
+                    <!-- Se genera dinámicamente -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== GESTIÓN ==================== -->
+        <div id="view-gestion" class="hidden fade-in">
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <button onclick="showGestionTab('maestros')" id="gestion-maestros" class="flex-1 bg-gradient-to-r from-torre-600 to-torre-700 hover:from-torre-700 hover:to-torre-800 text-white py-4 rounded-xl font-semibold transition flex items-center justify-center gap-3 shadow-lg shadow-torre-500/20">
+                    <i class="fas fa-chalkboard-teacher text-2xl"></i>
+                    <div class="text-left">
+                        <div class="text-lg">Maestros</div>
+                        <div class="text-xs opacity-80">M1 - M15</div>
+                    </div>
+                </button>
+                <button onclick="showGestionTab('estudiantes')" id="gestion-estudiantes" class="flex-1 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 py-4 rounded-xl font-semibold transition flex items-center justify-center gap-3 shadow-sm border border-gray-200 dark:border-gray-700">
+                    <i class="fas fa-user-graduate text-2xl text-torre-500"></i>
+                    <div class="text-left">
+                        <div class="text-lg">Estudiantes</div>
+                        <div class="text-xs opacity-80">E1 - E100</div>
+                    </div>
+                </button>
+            </div>
+
+            <div class="flex justify-end mb-4">
+                <button onclick="refreshData()" class="px-4 py-2 bg-gradient-to-r from-torre-100 to-torre-200 dark:from-torre-900/30 dark:to-torre-800/30 text-torre-700 dark:text-torre-300 rounded-lg hover:shadow-md transition flex items-center gap-2 text-sm font-medium border border-torre-200 dark:border-torre-700">
+                    <i class="fas fa-sync-alt" id="refreshIcon"></i> Actualizar desde Firebase
+                </button>
+            </div>
+
+            <!-- Maestros Table -->
+            <div id="table-maestros" class="card-premium rounded-xl overflow-hidden">
+                <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                    <h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                        <i class="fas fa-chalkboard-teacher text-torre-500"></i> Lista de Maestros
+                    </h3>
+                    <span id="countMaestros" class="text-sm text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-full">0 registrados</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="w-full text-sm sticky-header">
+                        <thead class="bg-gray-50 dark:bg-gray-700/80">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">N°</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">ID</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Apellido</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Nombre</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Materia</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Teléfono</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Estado Hoy</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maestrosBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">
+                                <div class="empty-state-icon inline-flex mb-2">
+                                    <i class="fas fa-spinner fa-spin text-torre-500 text-2xl"></i>
+                                </div>
+                                <p>Cargando maestros...</p>
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Estudiantes Table -->
+            <div id="table-estudiantes" class="hidden card-premium rounded-xl overflow-hidden">
+                <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+                    <div class="flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center">
+                        <h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                            <i class="fas fa-user-graduate text-torre-500"></i> Lista de Estudiantes
+                        </h3>
+                        <span id="countEstudiantes" class="text-sm text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-3 py-1 rounded-full">0 registrados</span>
+                    </div>
+                    <div class="mt-3 flex flex-col sm:flex-row gap-3">
+                        <div class="relative flex-1">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                            <input type="text" id="searchEstudiante" oninput="filterEstudiantes()" placeholder="Buscar por nombre, apellido o carnet..." 
+                                class="w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-torre-500 outline-none text-sm transition-shadow">
+                            <div id="searchDropdown" class="search-dropdown"></div>
+                        </div>
+                        <select id="sortEstudiantes" onchange="sortEstudiantes()" class="px-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                            <option value="apellido">Ordenar por Apellido</option>
+                            <option value="nombre">Ordenar por Nombre</option>
+                            <option value="carnet">Ordenar por Carnet</option>
+                        </select>
+                    </div>
+                    <!-- Chips de filtro rápido -->
+                    <div class="mt-3 flex gap-2 flex-wrap">
+                        <button onclick="filterByEstado('')" class="filter-chip active" data-filter="">
+                            <i class="fas fa-layer-group"></i> Todos
+                        </button>
+                        <button onclick="filterByEstado('Asistió')" class="filter-chip" data-filter="Asistió">
+                            <i class="fas fa-check-circle text-green-500"></i> Asistió
+                        </button>
+                        <button onclick="filterByEstado('Ausente')" class="filter-chip" data-filter="Ausente">
+                            <i class="fas fa-times-circle text-red-500"></i> Ausente
+                        </button>
+                        <button onclick="filterByEstado('Licencia')" class="filter-chip" data-filter="Licencia">
+                            <i class="fas fa-clipboard-check text-indigo-500"></i> Licencia
+                        </button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="w-full text-sm sticky-header">
+                        <thead class="bg-gray-50 dark:bg-gray-700/80">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 w-12">N°</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Carnet</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Estudiante</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Padre/Tutor</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Celular</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Estado Hoy</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Observaciones</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 w-20"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="estudiantesBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">
+                                <div class="empty-state-icon inline-flex mb-2">
+                                    <i class="fas fa-spinner fa-spin text-torre-500 text-2xl"></i>
+                                </div>
+                                <p>Cargando estudiantes...</p>
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== REPORTES ==================== -->
+        <div id="view-reportes" class="hidden fade-in">
+            <!-- Header del día actual -->
+            <div class="bg-gradient-to-r from-torre-600 via-torre-700 to-torre-800 rounded-xl p-6 text-white mb-6 shadow-xl shadow-torre-500/20">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold flex items-center gap-3 font-display">
+                            <i class="fas fa-calendar-day"></i>
+                            Reporte Diario: <span id="reporteFechaHoy">--/--/----</span>
+                        </h2>
+                        <p class="text-torre-200 text-sm mt-1">
+                            <i class="fas fa-clock mr-1"></i> Período: 00:00 - 23:59 | 
+                            <i class="fas fa-user-graduate mr-1"></i> Total estudiantes: <span id="reporteTotalEst">0</span> | 
+                            <i class="fas fa-clipboard-check mr-1"></i> Licencias: <span id="reporteLicencias">0</span>
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="printDailyReport()" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition flex items-center gap-2 backdrop-blur-sm">
+                            <i class="fas fa-print"></i> Imprimir
+                        </button>
+                        <button onclick="exportDailyPDF()" class="px-4 py-2 bg-white hover:bg-gray-100 text-torre-700 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-lg">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timeline del Día -->
+            <div class="card-premium rounded-xl p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                    <i class="fas fa-stream text-torre-500"></i> Timeline del Día
+                </h3>
+                <div id="dailyTimeline" class="relative pl-6">
+                    <div class="timeline-line"></div>
+                    <div class="space-y-4">
+                        <div class="relative">
+                            <div class="timeline-dot absolute -left-[21px] top-1 bg-gray-400"></div>
+                            <div class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3">
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Inicio de jornada - 07:00</p>
+                            </div>
+                        </div>
+                        <div id="timelineEvents">
+                            <!-- Se llena dinámicamente -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card-premium rounded-xl p-4 mb-6">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Buscar estudiante</label>
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                            <input type="text" id="repSearch" oninput="applyReportFilters()" placeholder="Nombre, apellido o carnet..." 
+                                class="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filtrar por estado</label>
+                        <select id="repEstadoFilter" onchange="applyReportFilters()" 
+                            class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                            <option value="">Todos los estados</option>
+                            <option value="Asistió">Asistió</option>
+                            <option value="Ausente">Ausente</option>
+                            <option value="Licencia">Licencia</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="exportReportCSV()" class="w-full px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow-lg shadow-green-500/20">
+                            <i class="fas fa-file-csv"></i> Exportar CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Reporte Diario -->
+            <div id="dailyReportTable" class="card-premium rounded-xl overflow-hidden">
+                <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                        <i class="fas fa-list-alt text-torre-500"></i> Lista Completa del Día
+                    </h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                        Todos los estudiantes registrados. Los ausentes se marcan automáticamente después de las 18:00.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="w-full text-sm sticky-header" id="tablaReporteDiario">
+                        <thead class="bg-gray-50 dark:bg-gray-700/80">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 w-12">N°</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Carnet</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Apellido</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Nombre</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Hora Registro</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Estado</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Observaciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportesBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">
+                                <div class="empty-state-icon inline-flex mb-2">
+                                    <i class="fas fa-spinner fa-spin text-torre-500 text-2xl"></i>
+                                </div>
+                                <p>Cargando reporte del día...</p>
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Resumen del día -->
+            <div class="grid grid-cols-3 gap-4 mt-6">
+                <div class="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/10 rounded-xl p-4 text-center border border-green-200 dark:border-green-800/50">
+                    <p class="text-2xl font-bold text-green-600 dark:text-green-400" id="resumenPresentes">0</p>
+                    <p class="text-sm text-green-700 dark:text-green-300 flex items-center justify-center gap-1">
+                        <i class="fas fa-check-circle"></i> Asistieron
+                    </p>
+                </div>
+                <div class="bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/10 rounded-xl p-4 text-center border border-red-200 dark:border-red-800/50">
+                    <p class="text-2xl font-bold text-red-600 dark:text-red-400" id="resumenAusentes">0</p>
+                    <p class="text-sm text-red-700 dark:text-red-300 flex items-center justify-center gap-1">
+                        <i class="fas fa-times-circle"></i> Ausentes
+                    </p>
+                </div>
+                <div class="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/10 rounded-xl p-4 text-center border border-indigo-200 dark:border-indigo-800/50">
+                    <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400" id="resumenLicencias">0</p>
+                    <p class="text-sm text-indigo-700 dark:text-indigo-300 flex items-center justify-center gap-1">
+                        <i class="fas fa-clipboard-check"></i> Licencias
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PATRONES ==================== -->
+        <div id="view-patrones" class="hidden fade-in">
+            <div class="card-premium rounded-xl p-6 mb-6">
+                <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                            <i class="fas fa-chart-bar text-torre-500"></i> Patrones de Asistencia
+                        </h3>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Análisis de asistencia y ausencias por período</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="setPeriodo('2semanas')" id="btn-2semanas" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-torre-100 dark:bg-torre-900/30 text-torre-700 dark:text-torre-300 transition border border-torre-200 dark:border-torre-700">2 Semanas</button>
+                        <button onclick="setPeriodo('1mes')" id="btn-1mes" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition border border-gray-200 dark:border-gray-600">1 Mes</button>
+                        <button onclick="setPeriodo('6meses')" id="btn-6meses" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition border border-gray-200 dark:border-gray-600">6 Meses</button>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card-premium rounded-xl p-6">
+                    <h4 class="font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fas fa-chart-line text-torre-500"></i> Tendencia de Asistencia
+                    </h4>
+                    <div class="h-80">
+                        <canvas id="patronesChart"></canvas>
+                    </div>
+                </div>
+                <div class="card-premium rounded-xl p-6">
+                    <h4 class="font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fas fa-users text-torre-500"></i> Top Estudiantes - Ausencias
+                    </h4>
+                    <div id="topAusentes" class="space-y-3">
+                        <div class="text-center text-gray-400 py-8">
+                            <i class="fas fa-chart-bar text-4xl mb-2"></i>
+                            <p>Seleccione un período para ver estadísticas</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== BITÁCORA ==================== -->
+        <div id="view-bitacora" class="hidden fade-in">
+            <div id="bitacoraLocked" class="text-center py-20">
+                <div class="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-700 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                    <i class="fas fa-lock text-3xl text-gray-400"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-gray-800 dark:text-white mb-2 font-display">Acceso Restringido</h3>
+                <p class="text-gray-500 dark:text-gray-400 mb-6 max-w-md mx-auto">La bitácora solo está disponible para administradores. Inicie sesión para registrar incidencias y licencias.</p>
+                <button onclick="openLoginModal()" class="px-6 py-3 bg-gradient-to-r from-torre-600 to-torre-700 hover:from-torre-700 hover:to-torre-800 text-white rounded-xl font-semibold transition flex items-center gap-2 mx-auto shadow-lg shadow-torre-500/30">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión como Admin
+                </button>
+            </div>
+
+            <div id="bitacoraContent" class="hidden">
+                <!-- Formulario de Incidencia -->
+                <div class="card-premium rounded-xl p-6 mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fas fa-plus-circle text-torre-500"></i> Registrar Incidencia / Observación
+                    </h3>
+                    <form id="incidenciaForm" onsubmit="return guardarIncidencia(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Estudiante</label>
+                            <select id="incEstudiante" required 
+                                class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tipo</label>
+                            <select id="incTipo" required 
+                                class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                                <option value="indisciplina">📛 Indisciplina</option>
+                                <option value="falta_tarea">📝 Falta de Tarea</option>
+                                <option value="no_expuso">🎤 No Expuso</option>
+                                <option value="licencia">📋 Licencia</option>
+                                <option value="uso_celular">📱 Uso de Celular</option>
+                                <option value="destaque">⭐ Destaque Positivo</option>
+                                <option value="participacion">🙋 Participación Activa</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Observaciones</label>
+                            <input type="text" id="incObs" placeholder="Detalles de la incidencia..." 
+                                class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-5">
+                            <button type="submit" class="px-6 py-2.5 bg-gradient-to-r from-torre-600 to-torre-700 hover:from-torre-700 hover:to-torre-800 text-white rounded-lg font-medium transition flex items-center gap-2 shadow-lg shadow-torre-500/20">
+                                <i class="fas fa-save"></i> Guardar Incidencia
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Historial de Incidencias -->
+                <div class="card-premium rounded-xl p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fas fa-history text-torre-500"></i> Historial de Incidencias
+                    </h3>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filtrar por estudiante</label>
+                        <select id="histEstudiante" onchange="cargarHistorial()" 
+                            class="w-full sm:w-64 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm focus:ring-2 focus:ring-torre-500 outline-none">
+                            <option value="">Todos los estudiantes</option>
+                        </select>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="w-full text-sm sticky-header">
+                            <thead class="bg-gray-50 dark:bg-gray-700/80">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Fecha</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Estudiante</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Tipo</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Observaciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historialBody" class="divide-y divide-gray-100 dark:divide-gray-700">
+                                <tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">
+                                    <div class="empty-state-icon inline-flex mb-2">
+                                        <i class="fas fa-inbox text-torre-500 text-2xl"></i>
+                                    </div>
+                                    <p>Seleccione un estudiante o espere datos</p>
+                                </td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Botón Modo Kiosk -->
+    <button onclick="toggleKioskMode()" class="fullscreen-btn" title="Modo Kiosk">
+        <i class="fas fa-expand"></i>
+    </button>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300">
+        <div class="bg-gray-800 dark:bg-gray-700 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <i id="toastIcon" class="fas fa-check-circle text-green-400"></i>
+            <span id="toastMessage">Operación exitosa</span>
+        </div>
+    </div>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyD9zbqKpiB-XWxkPDCxgHEKlZIIEqPdWqw",
+        authDomain: "aristarco-biometric.firebaseapp.com",
+        databaseURL: "https://aristarco-biometric-default-rtdb.firebaseio.com",
+        projectId: "aristarco-biometric",
+        storageBucket: "aristarco-biometric.firebasestorage.app"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window._db = db;
+    window._ref = ref;
+    window._onValue = onValue;
+    window._set = set;
+    window._push = push;
+
+    window.dispatchEvent(new CustomEvent('firebaseReady'));
+</script>
+
+<script>
+// ==================== GLOBAL STATE ====================
+let allData = [];
+let maestros = [];
+let estudiantes = [];
+let incidencias = [];
+let licencias = [];
+let isAdmin = false;
+let currentTab = 'dashboard';
+let currentGestion = 'maestros';
+let currentPeriodo = '2semanas';
+let attendanceChartInstance = null;
+let patronesChartInstance = null;
+let sparkPresentesChart = null;
+let sparkAusentesChart = null;
+let todayBaseTime = null;
+let dbReady = false;
+let dailyReportData = [];
+let userCache = new Map();
+let dataLoaded = false;
+let currentEstadoFilter = '';
+
+const ADMIN_EMAIL = 'admin@torrescan.edu';
+const ADMIN_PASS = 'admin123';
+
+const AVATAR_COLORS = [
+    '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e',
+    '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6',
+    '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899'
+];
+
+// ==================== INITIALIZATION ====================
+document.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('torrescan-theme');
+    if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+        document.getElementById('darkModeIcon').className = 'fas fa-sun';
+    }
+
+    if (sessionStorage.getItem('torrescan-admin') === 'true') {
+        isAdmin = true;
+        showAdminUI();
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    const hoy = new Date();
+    document.getElementById('reporteFechaHoy').textContent = hoy.toLocaleDateString('es-ES', { 
+        day: '2-digit', month: 'long', year: 'numeric' 
+    });
+
+    if (window._db) {
+        initFirebase();
+    } else {
+        window.addEventListener('firebaseReady', initFirebase);
+    }
+});
+
+function initFirebase() {
+    dbReady = true;
+    loadFirebaseData();
+}
+
+// ==================== FIREBASE DATA LOADING ====================
+function loadFirebaseData() {
+    const accesosRef = window._ref(window._db, 'accesos');
+
+    window._onValue(accesosRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+            document.getElementById('loadingScreen').style.display = 'none';
+            return;
+        }
+
+        const entries = Object.entries(data);
+
+        if (!dataLoaded) {
+            allData = entries.map(([key, val]) => ({ ...val, _key: key }));
+            processData(true);
+            dataLoaded = true;
+        } else {
+            const existingKeys = new Set(allData.map(d => d._key));
+            const newEntries = entries.filter(([key]) => !existingKeys.has(key));
+
+            if (newEntries.length > 0) {
+                const newRecords = newEntries.map(([key, val]) => ({ ...val, _key: key }));
+                allData.push(...newRecords);
+                processData(false, newRecords);
+            }
+        }
+
+        updateAllViews();
+        document.getElementById('loadingScreen').style.display = 'none';
+    }, (error) => {
+        console.error('Firebase error:', error);
+        document.getElementById('loadingStatus').textContent = 'Error de conexión';
+        document.getElementById('firebaseStatus').className = 'pulse-dot bg-red-500';
+        document.getElementById('firebaseText').textContent = 'Error';
+    });
+
+    const incRef = window._ref(window._db, 'incidencias');
+    window._onValue(incRef, (snapshot) => {
+        const data = snapshot.val();
+        incidencias = data ? Object.entries(data).map(([key, val]) => ({ ...val, _key: key })) : [];
+        if (currentTab === 'bitacora' && isAdmin) {
+            cargarHistorial();
+            populateIncidenciaSelects();
+        }
+        if (currentTab === 'reportes') {
+            updateReportes();
+        }
+    });
+
+    const licRef = window._ref(window._db, 'licencias');
+    window._onValue(licRef, (snapshot) => {
+        const data = snapshot.val();
+        licencias = data ? Object.entries(data).map(([key, val]) => ({ ...val, _key: key })) : [];
+        if (currentTab === 'dashboard') updateDashboard();
+        if (currentTab === 'reportes') updateReportes();
+    });
+}
+
+function processData(fullRebuild = false, newRecords = null) {
+    const recordsToProcess = fullRebuild ? allData : (newRecords || []);
+
+    recordsToProcess.forEach(r => {
+        if (r.estado !== 'ASISTIO' || r.userId <= 0) return;
+
+        const isMaestro = r.tipo === 'Maestro' || r.userId <= 15;
+        const key = r.userId;
+
+        let nombre = r.nombre || 'Sin nombre';
+        let apellido = r.apellido || r.apellidos || '';
+
+        if (!apellido && nombre.includes(' ')) {
+            const parts = nombre.trim().split(/\s+/);
+            if (parts.length >= 2) {
+                apellido = parts.pop();
+                nombre = parts.join(' ');
+            }
+        }
+
+        if (userCache.has(key)) {
+            const existing = userCache.get(key);
+            const newTime = r.timestamp_ms || 0;
+            if (newTime > existing.lastRecord) {
+                existing.lastRecord = newTime;
+                if (r.nombre) existing.nombre = nombre;
+                if (r.apellido || r.apellidos) existing.apellido = apellido;
+            }
+            return;
+        }
+
+        userCache.set(key, {
+            id: r.userId,
+            prefijo: r.prefijo || (isMaestro ? `M${r.userId}` : `E${r.userId - 15}`),
+            nombre: nombre,
+            apellido: apellido,
+            tipo: isMaestro ? 'Maestro' : 'Estudiante',
+            materia: r.materia || '---',
+            carnet: r.referencia || r.carnet || r.ci || '---',
+            telefono: r.telefono || r.celular || '---',
+            vivienda: r.vivienda || r.domicilio || r.tutor || '---',
+            lastRecord: r.timestamp_ms || 0
+        });
+    });
+
+    const allUsers = Array.from(userCache.values());
+    maestros = allUsers.filter(u => u.tipo === 'Maestro');
+    estudiantes = allUsers.filter(u => u.tipo === 'Estudiante');
+
+    estudiantes.sort((a, b) => a.apellido.localeCompare(b.apellido, 'es', { sensitivity: 'base' }));
+    maestros.sort((a, b) => a.apellido.localeCompare(b.apellido, 'es', { sensitivity: 'base' }));
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+
+    const todayMaestros = allData.filter(r => {
+        const rDate = new Date(r.timestamp_ms);
+        return (r.tipo === 'Maestro' || r.userId <= 15) && rDate.setHours(0,0,0,0) === todayMs;
+    });
+
+    if (todayMaestros.length > 0) {
+        todayBaseTime = Math.min(...todayMaestros.map(r => r.timestamp_ms));
+    } else {
+        todayBaseTime = today.getTime() + (8 * 60 * 60 * 1000);
+    }
+}
+
+// ==================== VIEW UPDATES ====================
+function updateAllViews() {
+    updateDashboard();
+    updateGestion();
+    updateReportes();
+    updatePatrones();
+    if (isAdmin && currentTab === 'bitacora') {
+        populateIncidenciaSelects();
+        cargarHistorial();
+    }
+}
+
+// ==================== DASHBOARD ====================
+function updateDashboard() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const tomorrowMs = todayMs + 86400000;
+
+    const todayRecords = allData.filter(r => {
+        const rTime = r.timestamp_ms || 0;
+        return rTime >= todayMs && rTime < tomorrowMs && r.estado === 'ASISTIO' && r.userId > 0;
+    });
+
+    const estHoy = todayRecords.filter(r => r.tipo === 'Estudiante' || r.userId > 15);
+
+    let presentes = 0;
+    const studentLastRecord = new Map();
+    estHoy.forEach(r => {
+        const existing = studentLastRecord.get(r.userId);
+        if (!existing || r.timestamp_ms > existing.timestamp_ms) {
+            studentLastRecord.set(r.userId, r);
+        }
+    });
+
+    studentLastRecord.forEach(r => {
+        const isLicencia = checkLicencia(r.userId, todayMs);
+        if (!isLicencia) presentes++;
+    });
+
+    const totalEst = estudiantes.length;
+    const licenciasHoy = countLicenciasHoy(todayMs);
+    const ausentes = Math.max(0, totalEst - presentes - licenciasHoy);
+
+    animateCounter('dashTotalEst', totalEst);
+    animateCounter('dashPresentes', presentes);
+    animateCounter('dashAusentes', ausentes);
+    animateCounter('dashLicencias', licenciasHoy);
+
+    const pctPresentes = totalEst > 0 ? Math.round((presentes / totalEst) * 100) : 0;
+    const pctAusentes = totalEst > 0 ? Math.round((ausentes / totalEst) * 100) : 0;
+
+    document.getElementById('dashPresentesPct').innerHTML = `<i class="fas fa-arrow-up"></i> ${pctPresentes}% del total`;
+    document.getElementById('dashAusentesPct').innerHTML = `<i class="fas fa-arrow-down"></i> ${pctAusentes}% del total`;
+
+    updateProgressRing('ringPresentes', pctPresentes);
+    updateProgressRing('ringAusentes', pctAusentes);
+
+    const banner = document.getElementById('licenciasBanner');
+    if (licenciasHoy > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('dashLicencias').textContent = licenciasHoy;
+    } else {
+        banner.classList.add('hidden');
+    }
+
+    updateAttendanceChart(presentes, ausentes, licenciasHoy);
+    updateSparklines();
+    updateHeatmap();
+    updateMiniTimeline(studentLastRecord, todayMs);
+
+    const lastRecord = allData
+        .filter(r => r.estado === 'ASISTIO' && r.userId > 0)
+        .sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0))[0];
+
+    if (lastRecord) {
+        const nombre = lastRecord.nombre || 'Sin nombre';
+        const hora = lastRecord.timestamp ? lastRecord.timestamp.split(' ')[1] : '--:--';
+        const tipo = lastRecord.tipo === 'Maestro' ? 'Maestro' : 'Estudiante';
+        const prefijo = lastRecord.prefijo || '';
+        const color = getAvatarColor(nombre);
+
+        document.getElementById('lastRecord').innerHTML = `
+            <div class="animate-pulse">
+                <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg" style="background: ${color}">
+                    <span class="text-white text-xl font-bold">${nombre.charAt(0)}</span>
+                </div>
+                <p class="font-bold text-gray-800 dark:text-white text-lg">${nombre}</p>
+                <p class="text-torre-600 dark:text-torre-400 font-semibold">${prefijo} • ${tipo}</p>
+                <p class="text-gray-500 dark:text-gray-400 text-sm mt-1"><i class="far fa-clock mr-1"></i>${hora}</p>
+            </div>
+        `;
+
+        updateKioskDisplay(nombre, prefijo, tipo, hora, true);
+    }
+}
+
+function animateCounter(id, target) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const current = parseInt(el.textContent) || 0;
+    if (current === target) return;
+
+    const duration = 1000;
+    const start = performance.now();
+
+    function update(now) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeProgress = 1 - Math.pow(1 - progress, 3);
+        const value = Math.round(current + (target - current) * easeProgress);
+        el.textContent = value;
+        if (progress < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+}
+
+function updateProgressRing(id, percentage) {
+    const circle = document.getElementById(id);
+    if (!circle) return;
+    const circumference = 2 * Math.PI * 26;
+    const offset = circumference - (percentage / 100) * circumference;
+    circle.style.strokeDashoffset = offset;
+}
+
+function updateSparklines() {
+    const days = 7;
+    const presentesData = [];
+    const ausentesData = [];
+
+    for (let i = days - 1; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        date.setHours(0, 0, 0, 0);
+        const dateMs = date.getTime();
+        const nextMs = dateMs + 86400000;
+
+        const dayRecords = allData.filter(r => {
+            const rTime = r.timestamp_ms || 0;
+            return rTime >= dateMs && rTime < nextMs && r.estado === 'ASISTIO' && r.userId > 15;
+        });
+
+        const uniqueStudents = new Set(dayRecords.map(r => r.userId)).size;
+        const licCount = licencias.filter(l => {
+            const lDate = new Date(l.timestamp_ms || 0);
+            return lDate.setHours(0,0,0,0) === dateMs;
+        }).length;
+
+        presentesData.push(uniqueStudents);
+        ausentesData.push(Math.max(0, estudiantes.length - uniqueStudents - licCount));
+    }
+
+    renderSparkline('sparkPresentes', presentesData, '#22c55e');
+    renderSparkline('sparkAusentes', ausentesData, '#ef4444');
+}
+
+function renderSparkline(canvasId, data, color) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width = 80;
+    const height = canvas.height = 30;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (data.length === 0) return;
+
+    const max = Math.max(...data, 1);
+    const min = Math.min(...data);
+    const range = max - min || 1;
+
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    data.forEach((val, i) => {
+        const x = (i / (data.length - 1)) * (width - 4) + 2;
+        const y = height - 2 - ((val - min) / range) * (height - 4);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+
+    ctx.stroke();
+
+    const lastX = width - 2;
+    const lastY = height - 2 - ((data[data.length - 1] - min) / range) * (height - 4);
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.arc(lastX, lastY, 3, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function updateHeatmap() {
+    const container = document.getElementById('attendanceHeatmap');
+    if (!container) return;
+
+    const daysInMonth = 30;
+    let html = '';
+
+    for (let i = 0; i < daysInMonth; i++) {
+        const date = new Date();
+        date.setDate(date.getDate() - (daysInMonth - 1 - i));
+        date.setHours(0, 0, 0, 0);
+        const dateMs = date.getTime();
+        const nextMs = dateMs + 86400000;
+
+        const dayRecords = allData.filter(r => {
+            const rTime = r.timestamp_ms || 0;
+            return rTime >= dateMs && rTime < nextMs && r.estado === 'ASISTIO' && r.userId > 15;
+        });
+
+        const uniqueStudents = new Set(dayRecords.map(r => r.userId)).size;
+        const total = estudiantes.length || 1;
+        const ratio = uniqueStudents / total;
+
+        let colorClass = 'bg-gray-200 dark:bg-gray-700';
+        if (ratio > 0.75) colorClass = 'bg-green-600 dark:bg-green-500';
+        else if (ratio > 0.5) colorClass = 'bg-green-400 dark:bg-green-700';
+        else if (ratio > 0.25) colorClass = 'bg-green-200 dark:bg-green-900/40';
+
+        const dateStr = date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+
+        html += `<div class="heatmap-cell ${colorClass}" title="${dateStr}: ${uniqueStudents}/${total} asistieron"></div>`;
+    }
+
+    container.innerHTML = html;
+}
+
+function updateMiniTimeline(studentLastRecord, todayMs) {
+    const container = document.getElementById('miniTimeline');
+    if (!container) return;
+
+    const records = Array.from(studentLastRecord.values())
+        .sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0))
+        .slice(0, 5);
+
+    if (records.length === 0) return;
+
+    let html = '';
+    records.forEach((r, i) => {
+        const nombre = r.nombre || 'Sin nombre';
+        const hora = r.timestamp ? r.timestamp.split(' ')[1] : '--:--';
+        const color = getAvatarColor(nombre);
+        const isLicencia = checkLicencia(r.userId, todayMs);
+        const statusColor = isLicencia ? 'bg-indigo-500' : 'bg-green-500';
+        const statusIcon = isLicencia ? 'fa-clipboard-check' : 'fa-check';
+
+        html += `
+            <div class="relative ${i === 0 ? 'animate-pulse' : ''}">
+                <div class="timeline-dot absolute -left-[21px] top-1 ${statusColor}"></div>
+                <div class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style="background: ${color}">
+                        ${nombre.charAt(0)}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-800 dark:text-white truncate">${nombre}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400"><i class="far fa-clock mr-1"></i>${hora}</p>
+                    </div>
+                    <i class="fas ${statusIcon} ${isLicencia ? 'text-indigo-500' : 'text-green-500'}"></i>
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+function checkLicencia(userId, dateMs) {
+    const dateStr = new Date(dateMs).toISOString().split('T')[0];
+    return licencias.some(l => l.userId === userId && l.fecha === dateStr);
+}
+
+function countLicenciasHoy(dateMs) {
+    const dateStr = new Date(dateMs).toISOString().split('T')[0];
+    return licencias.filter(l => l.fecha === dateStr).length;
+}
+
+function updateAttendanceChart(presentes, ausentes, licencias) {
+    const ctx = document.getElementById('attendanceChart');
+    if (!ctx) return;
+
+    if (attendanceChartInstance) {
+        attendanceChartInstance.destroy();
+    }
+
+    const isDark = document.documentElement.classList.contains('dark');
+
+    attendanceChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Asistió', 'Ausente', 'Licencia'],
+            datasets: [{
+                data: [presentes, ausentes, licencias],
+                backgroundColor: ['#22c55e', '#ef4444', '#6366f1'],
+                borderWidth: 0,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: isDark ? '#e5e7eb' : '#374151',
+                        padding: 20,
+                        usePointStyle: true,
+                        pointStyle: 'circle'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                    titleColor: isDark ? '#e5e7eb' : '#1f2937',
+                    bodyColor: isDark ? '#cbd5e1' : '#4b5563',
+                    borderColor: isDark ? '#334155' : '#e5e7eb',
+                    borderWidth: 1,
+                    padding: 12,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: function(context) {
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = total > 0 ? Math.round((context.raw / total) * 100) : 0;
+                            return ` ${context.label}: ${context.raw} (${percentage}%)`;
+                        }
+                    }
+                }
+            },
+            animation: {
+                animateRotate: true,
+                duration: 1000
+            }
+        }
+    });
+}
+
+
+// ==================== GESTIÓN ====================
+function updateGestion() {
+    updateMaestrosTable();
+    updateEstudiantesTable();
+}
+
+function getAvatarColor(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function updateMaestrosTable() {
+    const tbody = document.getElementById('maestrosBody');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const tomorrowMs = todayMs + 86400000;
+
+    const todayRecords = allData.filter(r => {
+        const rTime = r.timestamp_ms || 0;
+        return rTime >= todayMs && rTime < tomorrowMs && r.estado === 'ASISTIO' && (r.tipo === 'Maestro' || r.userId <= 15);
+    });
+
+    const presenteIds = new Set(todayRecords.map(r => r.userId));
+
+    if (maestros.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">
+            <div class="empty-state-icon inline-flex mb-2">
+                <i class="fas fa-chalkboard-teacher text-torre-500 text-2xl"></i>
+            </div>
+            <p>No hay maestros registrados</p>
+        </td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = maestros.map((m, index) => {
+        const isPresente = presenteIds.has(m.id);
+        const statusClass = isPresente ? 'status-asistio' : 'status-ausente';
+        const statusText = isPresente ? 'Asistió' : 'Ausente';
+        const color = getAvatarColor(m.nombre + m.apellido);
+
+        return `
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition group">
+                <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs">${index + 1}</td>
+                <td class="px-4 py-3 font-mono font-semibold text-torre-600 dark:text-torre-400">${m.prefijo}</td>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <div class="avatar-inicial" style="background: ${color}">${m.apellido.charAt(0)}</div>
+                        <span class="font-medium text-gray-800 dark:text-white">${m.apellido}</span>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${m.nombre}</td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${m.materia}</td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${m.telefono}</td>
+                <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${statusClass}">${statusText}</span></td>
+            </tr>
+        `;
+    }).join('');
+
+    document.getElementById('countMaestros').textContent = `${maestros.length} registrados`;
+}
+
+function updateEstudiantesTable() {
+    const tbody = document.getElementById('estudiantesBody');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const tomorrowMs = todayMs + 86400000;
+    const todayStr = today.toISOString().split('T')[0];
+
+    const todayRecords = allData.filter(r => {
+        const rTime = r.timestamp_ms || 0;
+        return rTime >= todayMs && rTime < tomorrowMs && r.estado === 'ASISTIO' && (r.tipo === 'Estudiante' || r.userId > 15);
+    });
+
+    const studentLastRecord = new Map();
+    todayRecords.forEach(r => {
+        const existing = studentLastRecord.get(r.userId);
+        if (!existing || r.timestamp_ms > existing.timestamp_ms) {
+            studentLastRecord.set(r.userId, r);
+        }
+    });
+
+    if (estudiantes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">
+            <div class="empty-state-icon inline-flex mb-2">
+                <i class="fas fa-user-graduate text-torre-500 text-2xl"></i>
+            </div>
+            <p>No hay estudiantes registrados</p>
+        </td></tr>`;
+        return;
+    }
+
+    window.estudiantesDisplayData = estudiantes.map((e, index) => {
+        const record = studentLastRecord.get(e.id);
+        let estado = 'Ausente';
+        let statusClass = 'status-ausente';
+        let horaRegistro = '--:--';
+
+        if (checkLicencia(e.id, todayMs)) {
+            estado = 'Licencia';
+            statusClass = 'status-licencia';
+        } else if (record) {
+            horaRegistro = record.timestamp ? record.timestamp.split(' ')[1] : '--:--';
+            estado = 'Asistió';
+            statusClass = 'status-asistio';
+        }
+
+        const studentIncidencias = incidencias.filter(inc => 
+            inc.userId === e.id && inc.fecha === todayStr
+        );
+        const observaciones = studentIncidencias.map(inc => {
+            const tipoLabels = {
+                indisciplina: '🚫 Indisciplina', falta_tarea: '📝 Falta de Tarea',
+                no_expuso: '🎤 No Expuso', licencia: '📋 Licencia',
+                uso_celular: '📱 Uso de Celular', destaque: '⭐ Destaque Positivo',
+                participacion: '🙋 Participación Activa'
+            };
+            return tipoLabels[inc.tipo] || inc.tipo;
+        }).join(', ') || '-';
+
+        return { ...e, index: index + 1, estado, statusClass, horaRegistro, observaciones };
+    });
+
+    renderEstudiantesTable(window.estudiantesDisplayData);
+    document.getElementById('countEstudiantes').textContent = `${estudiantes.length} registrados`;
+}
+
+function renderEstudiantesTable(data) {
+    const tbody = document.getElementById('estudiantesBody');
+
+    if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">
+            <div class="empty-state-icon inline-flex mb-2">
+                <i class="fas fa-search text-torre-500 text-2xl"></i>
+            </div>
+            <p>No se encontraron resultados</p>
+        </td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = data.map(e => {
+        const color = getAvatarColor(e.nombre + e.apellido);
+        return `
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition group">
+                <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs font-medium">${e.index}</td>
+                <td class="px-4 py-3 font-mono text-gray-600 dark:text-gray-300 text-xs">${e.carnet}</td>
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                        <div class="avatar-inicial" style="background: ${color}">${e.apellido.charAt(0)}${e.nombre.charAt(0)}</div>
+                        <div>
+                            <p class="font-medium text-gray-800 dark:text-white">${e.apellido}, ${e.nombre}</p>
+                            <p class="text-xs text-gray-400">${e.prefijo}</p>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${e.vivienda}</td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${e.telefono}</td>
+                <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${e.statusClass}">${e.estado}</span></td>
+                <td class="px-4 py-3 text-gray-600 dark:text-gray-300 text-xs max-w-xs truncate" title="${e.observaciones}">${e.observaciones}</td>
+                <td class="px-4 py-3">
+                    <div class="row-actions flex gap-1">
+                        <button onclick="viewStudentDetail(${e.id})" class="p-1.5 rounded-lg hover:bg-torre-100 dark:hover:bg-torre-900/30 text-torre-600 dark:text-torre-400 transition" title="Ver detalle">
+                            <i class="fas fa-eye text-xs"></i>
+                        </button>
+                        <button onclick="quickLicencia(${e.id})" class="p-1.5 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 transition ${!isAdmin ? 'hidden' : ''}" title="Marcar licencia">
+                            <i class="fas fa-clipboard-check text-xs"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function filterEstudiantes() {
+    const search = document.getElementById('searchEstudiante').value.toLowerCase();
+    const dropdown = document.getElementById('searchDropdown');
+
+    if (!window.estudiantesDisplayData) return;
+
+    const filtered = window.estudiantesDisplayData.filter(e => 
+        e.nombre.toLowerCase().includes(search) ||
+        e.apellido.toLowerCase().includes(search) ||
+        e.carnet.toLowerCase().includes(search)
+    );
+
+    if (search.length > 0 && filtered.length > 0) {
+        dropdown.innerHTML = filtered.slice(0, 5).map(e => `
+            <div class="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer flex items-center gap-2" onclick="selectStudent('${e.carnet}')">
+                <div class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs" style="background: ${getAvatarColor(e.nombre + e.apellido)}">${e.apellido.charAt(0)}</div>
+                <span class="text-sm text-gray-700 dark:text-gray-300">${e.apellido}, ${e.nombre}</span>
+            </div>
+        `).join('');
+        dropdown.classList.add('active');
+    } else {
+        dropdown.classList.remove('active');
+    }
+
+    renderEstudiantesTable(filtered);
+}
+
+function selectStudent(carnet) {
+    document.getElementById('searchEstudiante').value = carnet;
+    document.getElementById('searchDropdown').classList.remove('active');
+    filterEstudiantes();
+}
+
+function filterByEstado(estado) {
+    currentEstadoFilter = estado;
+
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+        if (chip.dataset.filter === estado) {
+            chip.classList.add('active');
+        } else {
+            chip.classList.remove('active');
+        }
+    });
+
+    if (!window.estudiantesDisplayData) return;
+
+    let filtered = window.estudiantesDisplayData;
+    if (estado) {
+        filtered = filtered.filter(e => e.estado === estado);
+    }
+
+    const search = document.getElementById('searchEstudiante').value.toLowerCase();
+    if (search) {
+        filtered = filtered.filter(e => 
+            e.nombre.toLowerCase().includes(search) ||
+            e.apellido.toLowerCase().includes(search) ||
+            e.carnet.toLowerCase().includes(search)
+        );
+    }
+
+    renderEstudiantesTable(filtered);
+}
+
+function sortEstudiantes() {
+    const sortBy = document.getElementById('sortEstudiantes').value;
+    if (!window.estudiantesDisplayData) return;
+
+    let sorted = [...window.estudiantesDisplayData];
+
+    switch(sortBy) {
+        case 'apellido':
+            sorted.sort((a, b) => a.apellido.localeCompare(b.apellido));
+            break;
+        case 'nombre':
+            sorted.sort((a, b) => a.nombre.localeCompare(b.nombre));
+            break;
+        case 'carnet':
+            sorted.sort((a, b) => a.carnet.localeCompare(b.carnet));
+            break;
+    }
+
+    sorted.forEach((e, i) => e.index = i + 1);
+
+    renderEstudiantesTable(sorted);
+}
+
+function showGestionTab(tab) {
+    currentGestion = tab;
+    document.getElementById('table-maestros').classList.toggle('hidden', tab !== 'maestros');
+    document.getElementById('table-estudiantes').classList.toggle('hidden', tab !== 'estudiantes');
+
+    const activeClass = 'flex-1 bg-gradient-to-r from-torre-600 to-torre-700 hover:from-torre-700 hover:to-torre-800 text-white py-4 rounded-xl font-semibold transition flex items-center justify-center gap-3 shadow-lg shadow-torre-500/20';
+    const inactiveClass = 'flex-1 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 py-4 rounded-xl font-semibold transition flex items-center justify-center gap-3 shadow-sm border border-gray-200 dark:border-gray-700';
+
+    document.getElementById('gestion-maestros').className = tab === 'maestros' ? activeClass : inactiveClass;
+    document.getElementById('gestion-estudiantes').className = tab === 'estudiantes' ? activeClass : inactiveClass;
+}
+
+function refreshData() {
+    const icon = document.getElementById('refreshIcon');
+    icon.classList.add('fa-spin');
+    loadFirebaseData();
+    setTimeout(() => {
+        icon.classList.remove('fa-spin');
+        showToast('Datos actualizados desde Firebase', 'success');
+    }, 1500);
+}
+
+// ==================== REPORTES ====================
+function updateReportes() {
+    generateDailyReport();
+}
+
+function generateDailyReport() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const tomorrowMs = todayMs + 86400000;
+    const now = Date.now();
+    const sixPM = todayMs + (18 * 60 * 60 * 1000);
+
+    const todayRecords = allData.filter(r => {
+        const rTime = r.timestamp_ms || 0;
+        return rTime >= todayMs && rTime < tomorrowMs && r.estado === 'ASISTIO' && (r.tipo === 'Estudiante' || r.userId > 15);
+    });
+
+    const studentLastRecord = new Map();
+    todayRecords.forEach(r => {
+        const existing = studentLastRecord.get(r.userId);
+        if (!existing || r.timestamp_ms > existing.timestamp_ms) {
+            studentLastRecord.set(r.userId, r);
+        }
+    });
+
+    dailyReportData = estudiantes.map((e, index) => {
+        const record = studentLastRecord.get(e.id);
+        let estado = 'Ausente';
+        let statusClass = 'status-ausente';
+        let horaRegistro = '--:--';
+        let observaciones = [];
+
+        if (!record && now >= sixPM) {
+            estado = 'Ausente';
+            statusClass = 'status-ausente';
+            observaciones.push('No registró asistencia (auto)');
+        } else if (checkLicencia(e.id, todayMs)) {
+            estado = 'Licencia';
+            statusClass = 'status-licencia';
+            observaciones.push('Con licencia registrada');
+        } else if (record) {
+            horaRegistro = record.timestamp ? record.timestamp.split(' ')[1] : '--:--';
+            estado = 'Asistió';
+            statusClass = 'status-asistio';
+        }
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const studentIncidencias = incidencias.filter(inc => 
+            inc.userId === e.id && inc.fecha === todayStr
+        );
+
+        studentIncidencias.forEach(inc => {
+            const tipoLabels = {
+                indisciplina: '🚫 Indisciplina',
+                falta_tarea: '📝 Falta de Tarea',
+                no_expuso: '🎤 No Expuso',
+                licencia: '📋 Licencia',
+                uso_celular: '📱 Uso de Celular',
+                destaque: '⭐ Destaque Positivo',
+                participacion: '🙋 Participación Activa'
+            };
+            const label = tipoLabels[inc.tipo] || inc.tipo;
+            if (inc.observaciones) {
+                observaciones.push(`${label}: ${inc.observaciones}`);
+            } else {
+                observaciones.push(label);
+            }
+        });
+
+        return {
+            num: index + 1,
+            id: e.id,
+            prefijo: e.prefijo,
+            carnet: e.carnet,
+            nombre: e.nombre,
+            apellido: e.apellido,
+            horaRegistro,
+            estado,
+            statusClass,
+            observaciones: observaciones.join(' | ') || '-'
+        };
+    });
+
+    applyReportFilters();
+    updateTimelineEvents(studentLastRecord, todayMs);
+
+    const presentes = dailyReportData.filter(r => r.estado === 'Asistió').length;
+    const ausentes = dailyReportData.filter(r => r.estado === 'Ausente').length;
+    const licenciasCount = dailyReportData.filter(r => r.estado === 'Licencia').length;
+
+    document.getElementById('resumenPresentes').textContent = presentes;
+    document.getElementById('resumenAusentes').textContent = ausentes;
+    document.getElementById('resumenLicencias').textContent = licenciasCount;
+    document.getElementById('reporteTotalEst').textContent = estudiantes.length;
+    document.getElementById('reporteLicencias').textContent = licenciasCount;
+}
+
+function updateTimelineEvents(studentLastRecord, todayMs) {
+    const container = document.getElementById('timelineEvents');
+    if (!container) return;
+
+    const records = Array.from(studentLastRecord.values())
+        .sort((a, b) => (a.timestamp_ms || 0) - (b.timestamp_ms || 0));
+
+    if (records.length === 0) {
+        container.innerHTML = `
+            <div class="relative">
+                <div class="timeline-dot absolute -left-[21px] top-1 bg-gray-300"></div>
+                <div class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3">
+                    <p class="text-sm text-gray-400">Sin registros aún</p>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    let html = '';
+    records.forEach((r, i) => {
+        const nombre = r.nombre || 'Sin nombre';
+        const hora = r.timestamp ? r.timestamp.split(' ')[1] : '--:--';
+        const color = getAvatarColor(nombre);
+        const isFirst = i === 0;
+        const isLast = i === records.length - 1;
+
+        html += `
+            <div class="relative">
+                <div class="timeline-dot absolute -left-[21px] top-1 ${isFirst ? 'bg-green-500' : isLast ? 'bg-torre-500' : 'bg-blue-400'}"></div>
+                <div class="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style="background: ${color}">
+                        ${nombre.charAt(0)}
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-sm font-medium text-gray-800 dark:text-white">${nombre}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">${hora}</p>
+                    </div>
+                    ${isFirst ? '<span class="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full">Primero</span>' : ''}
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+function applyReportFilters() {
+    const search = document.getElementById('repSearch').value.toLowerCase();
+    const estadoFilter = document.getElementById('repEstadoFilter').value;
+
+    let filtered = [...dailyReportData];
+
+    if (search) {
+        filtered = filtered.filter(r => 
+            r.nombre.toLowerCase().includes(search) ||
+            r.apellido.toLowerCase().includes(search) ||
+            r.carnet.toLowerCase().includes(search)
+        );
+    }
+
+    if (estadoFilter) {
+        filtered = filtered.filter(r => r.estado === estadoFilter);
+    }
+
+    window.reportesFilteredData = filtered;
+
+    const tbody = document.getElementById('reportesBody');
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">
+            <div class="empty-state-icon inline-flex mb-2">
+                <i class="fas fa-search text-torre-500 text-2xl"></i>
+            </div>
+            <p>No se encontraron estudiantes</p>
+        </td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+            <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs font-medium">${r.num}</td>
+            <td class="px-4 py-3 font-mono text-gray-600 dark:text-gray-300 text-xs">${r.carnet}</td>
+            <td class="px-4 py-3 font-medium text-gray-800 dark:text-white">${r.apellido}</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${r.nombre}</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${r.horaRegistro}</td>
+            <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${r.statusClass}">${r.estado}</span></td>
+            <td class="px-4 py-3 text-gray-600 dark:text-gray-300 text-xs max-w-xs truncate" title="${r.observaciones}">${r.observaciones}</td>
+        </tr>
+    `).join('');
+}
+
+function exportReportCSV() {
+    if (!window.reportesFilteredData || window.reportesFilteredData.length === 0) {
+        showToast('No hay datos para exportar', 'error');
+        return;
+    }
+
+    const data = window.reportesFilteredData.map(r => ({
+        Numero: r.num,
+        Carnet: r.carnet,
+        Apellido: r.apellido,
+        Nombre: r.nombre,
+        Hora_Registro: r.horaRegistro,
+        Estado: r.estado,
+        Observaciones: r.observaciones
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Reporte_Diario');
+
+    const hoy = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(wb, `TorreScan_Reporte_${hoy}.xlsx`);
+    showToast('Reporte exportado a Excel', 'success');
+}
+
+function exportDailyPDF() {
+    if (!dailyReportData || dailyReportData.length === 0) {
+        showToast('No hay datos para exportar', 'error');
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('l', 'mm', 'a4');
+
+    const hoy = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+
+    doc.setFontSize(16);
+    doc.text(`TorreScan - Reporte Diario: ${hoy}`, 14, 20);
+    doc.setFontSize(10);
+    doc.text(`Total estudiantes: ${estudiantes.length}`, 14, 28);
+
+    const headers = [['N°', 'Carnet', 'Apellido', 'Nombre', 'Hora', 'Estado', 'Observaciones']];
+    const data = dailyReportData.map(r => [
+        r.num,
+        r.carnet,
+        r.apellido,
+        r.nombre,
+        r.horaRegistro,
+        r.estado,
+        r.observaciones
+    ]);
+
+    doc.autoTable({
+        head: headers,
+        body: data,
+        startY: 35,
+        styles: { fontSize: 8, cellPadding: 2 },
+        headStyles: { fillColor: [14, 165, 233], textColor: 255 },
+        columnStyles: {
+            0: { cellWidth: 10 },
+            1: { cellWidth: 25 },
+            2: { cellWidth: 35 },
+            3: { cellWidth: 35 },
+            4: { cellWidth: 20 },
+            5: { cellWidth: 25 },
+            6: { cellWidth: 'auto' }
+        }
+    });
+
+    const hoyFile = new Date().toISOString().split('T')[0];
+    doc.save(`TorreScan_Reporte_${hoyFile}.pdf`);
+    showToast('Reporte PDF generado', 'success');
+}
+
+function printDailyReport() {
+    const printWindow = window.open('', '_blank');
+    const hoy = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+
+    let tableHTML = `
+        <table style="width:100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12px;">
+            <thead>
+                <tr style="background: #0ea5e9; color: white;">
+                    <th style="padding: 8px; border: 1px solid #ddd;">N°</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Carnet</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Apellido</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Nombre</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Hora</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Estado</th>
+                    <th style="padding: 8px; border: 1px solid #ddd;">Observaciones</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    dailyReportData.forEach(r => {
+        const estadoColor = r.estado === 'Asistió' ? '#dcfce7' : 
+                           r.estado === 'Licencia' ? '#e0e7ff' : '#fee2e2';
+        tableHTML += `
+            <tr>
+                <td style="padding: 6px; border: 1px solid #ddd;">${r.num}</td>
+                <td style="padding: 6px; border: 1px solid #ddd;">${r.carnet}</td>
+                <td style="padding: 6px; border: 1px solid #ddd;">${r.apellido}</td>
+                <td style="padding: 6px; border: 1px solid #ddd;">${r.nombre}</td>
+                <td style="padding: 6px; border: 1px solid #ddd;">${r.horaRegistro}</td>
+                <td style="padding: 6px; border: 1px solid #ddd; background: ${estadoColor}">${r.estado}</td>
+                <td style="padding: 6px; border: 1px solid #ddd; font-size: 10px;">${r.observaciones}</td>
+            </tr>
+        `;
+    });
+
+    tableHTML += '</tbody></table>';
+
+    printWindow.document.write(`
+        <html>
+        <head><title>TorreScan - Reporte ${hoy}</title></head>
+        <body style="padding: 20px;">
+            <h1 style="color: #0ea5e9; font-family: Arial;">TorreScan - Reporte Diario</h1>
+            <p style="font-family: Arial; color: #666;">Fecha: ${hoy} | Total estudiantes: ${estudiantes.length}</p>
+            <hr style="margin: 20px 0;">
+            ${tableHTML}
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.print();
+}
+
+
+// ==================== PATRONES ====================
+function updatePatrones() {
+    if (currentTab !== 'patrones') return;
+    renderPatronesChart();
+    updateTopAusentes();
+}
+
+function setPeriodo(periodo) {
+    currentPeriodo = periodo;
+
+    ['2semanas', '1mes', '6meses'].forEach(p => {
+        const btn = document.getElementById('btn-' + p);
+        if (p === periodo) {
+            btn.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-torre-100 dark:bg-torre-900/30 text-torre-700 dark:text-torre-300 transition border border-torre-200 dark:border-torre-700';
+        } else {
+            btn.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition border border-gray-200 dark:border-gray-600';
+        }
+    });
+
+    renderPatronesChart();
+    updateTopAusentes();
+}
+
+function renderPatronesChart() {
+    const now = Date.now();
+    let startMs;
+
+    switch(currentPeriodo) {
+        case '2semanas': startMs = now - (14 * 86400000); break;
+        case '1mes': startMs = now - (30 * 86400000); break;
+        case '6meses': startMs = now - (180 * 86400000); break;
+        default: startMs = now - (14 * 86400000);
+    }
+
+    const asistenciaPorDia = {};
+    const ausenciasPorDia = {};
+
+    const estudiantesRecords = allData.filter(r => 
+        r.estado === 'ASISTIO' && r.userId > 15 && r.timestamp_ms >= startMs
+    );
+
+    estudiantesRecords.forEach(r => {
+        const date = new Date(r.timestamp_ms);
+        const dateStr = date.toISOString().split('T')[0];
+
+        if (!asistenciaPorDia[dateStr]) {
+            asistenciaPorDia[dateStr] = new Set();
+        }
+        asistenciaPorDia[dateStr].add(r.userId);
+    });
+
+    const totalEst = estudiantes.length || 1;
+    Object.keys(asistenciaPorDia).forEach(dateStr => {
+        ausenciasPorDia[dateStr] = totalEst - asistenciaPorDia[dateStr].size;
+    });
+
+    const sortedDates = Object.keys(asistenciaPorDia).sort();
+    const labels = sortedDates.map(d => {
+        const date = new Date(d);
+        return date.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    });
+    const dataAsistencia = sortedDates.map(d => asistenciaPorDia[d].size);
+    const dataAusencias = sortedDates.map(d => ausenciasPorDia[d] || 0);
+
+    const ctx = document.getElementById('patronesChart');
+    if (!ctx) return;
+
+    if (patronesChartInstance) {
+        patronesChartInstance.destroy();
+    }
+
+    const isDark = document.documentElement.classList.contains('dark');
+
+    patronesChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Asistieron',
+                    data: dataAsistencia,
+                    backgroundColor: '#22c55e',
+                    borderRadius: 6,
+                    stack: 'stack1'
+                },
+                {
+                    label: 'Ausentes',
+                    data: dataAusencias,
+                    backgroundColor: '#ef4444',
+                    borderRadius: 6,
+                    stack: 'stack1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { 
+                    position: 'top',
+                    labels: { color: isDark ? '#e5e7eb' : '#374151', usePointStyle: true }
+                },
+                title: {
+                    display: true,
+                    text: 'Asistencia vs Ausencias por Día',
+                    color: isDark ? '#e5e7eb' : '#374151'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    stacked: true,
+                    ticks: { stepSize: 1, color: isDark ? '#9ca3af' : '#6b7280' },
+                    grid: { color: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }
+                },
+                x: {
+                    stacked: true,
+                    ticks: { color: isDark ? '#9ca3af' : '#6b7280' },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+}
+
+function updateTopAusentes() {
+    const container = document.getElementById('topAusentes');
+    if (!container) return;
+
+    const now = Date.now();
+    let startMs;
+    switch(currentPeriodo) {
+        case '2semanas': startMs = now - (14 * 86400000); break;
+        case '1mes': startMs = now - (30 * 86400000); break;
+        case '6meses': startMs = now - (180 * 86400000); break;
+        default: startMs = now - (14 * 86400000);
+    }
+
+    const asistenciasPorEstudiante = {};
+    const totalDias = new Set();
+
+    allData.filter(r => r.estado === 'ASISTIO' && r.userId > 15 && r.timestamp_ms >= startMs)
+        .forEach(r => {
+            const dateStr = new Date(r.timestamp_ms).toISOString().split('T')[0];
+            totalDias.add(dateStr);
+            if (!asistenciasPorEstudiante[r.userId]) {
+                asistenciasPorEstudiante[r.userId] = new Set();
+            }
+            asistenciasPorEstudiante[r.userId].add(dateStr);
+        });
+
+    const totalDiasCount = totalDias.size || 1;
+
+    const ranking = estudiantes.map(e => {
+        const asistencias = asistenciasPorEstudiante[e.id] ? asistenciasPorEstudiante[e.id].size : 0;
+        const ausencias = totalDiasCount - asistencias;
+        const porcentaje = Math.round((asistencias / totalDiasCount) * 100);
+        return { ...e, asistencias, ausencias, porcentaje };
+    }).sort((a, b) => b.ausencias - a.ausencias).slice(0, 5);
+
+    if (ranking.length === 0) {
+        container.innerHTML = `
+            <div class="text-center text-gray-400 py-8">
+                <i class="fas fa-chart-bar text-4xl mb-2"></i>
+                <p>No hay datos suficientes para este período</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = ranking.map((e, i) => {
+        const color = getAvatarColor(e.nombre + e.apellido);
+        return `
+            <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700/30 rounded-lg">
+                <span class="text-lg font-bold text-gray-400 w-6">${i + 1}</span>
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0" style="background: ${color}">
+                    ${e.apellido.charAt(0)}${e.nombre.charAt(0)}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-gray-800 dark:text-white truncate">${e.apellido}, ${e.nombre}</p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <div class="flex-1 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                            <div class="bg-gradient-to-r from-green-500 to-green-400 h-2 rounded-full transition-all" style="width: ${e.porcentaje}%"></div>
+                        </div>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">${e.porcentaje}%</span>
+                    </div>
+                </div>
+                <span class="text-sm font-semibold text-red-500">${e.ausencias} aus.</span>
+            </div>
+        `;
+    }).join('');
+}
+
+// ==================== BITÁCORA ====================
+function openBitacora() {
+    switchTab('bitacora');
+}
+
+function openLoginModal() {
+    document.getElementById('loginModal').classList.remove('hidden');
+    document.getElementById('loginEmail').focus();
+}
+
+function closeLoginModal() {
+    document.getElementById('loginModal').classList.add('hidden');
+    document.getElementById('loginError').classList.add('hidden');
+    document.getElementById('loginForm').reset();
+}
+
+document.getElementById('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const pass = document.getElementById('loginPassword').value;
+
+    if (email === ADMIN_EMAIL && pass === ADMIN_PASS) {
+        isAdmin = true;
+        sessionStorage.setItem('torrescan-admin', 'true');
+        closeLoginModal();
+        showAdminUI();
+        switchTab('bitacora');
+        showToast('Bienvenido, Administrador', 'success');
+    } else {
+        document.getElementById('loginError').classList.remove('hidden');
+    }
+});
+
+function showAdminUI() {
+    document.getElementById('adminSection').classList.remove('hidden');
+    document.getElementById('adminSection').classList.add('flex');
+    document.getElementById('tab-bitacora').classList.remove('opacity-60');
+    document.getElementById('tab-bitacora').innerHTML = '<i class="fas fa-book"></i> Bitácora';
+
+    if (currentTab === 'bitacora') {
+        document.getElementById('bitacoraLocked').classList.add('hidden');
+        document.getElementById('bitacoraContent').classList.remove('hidden');
+        populateIncidenciaSelects();
+        cargarHistorial();
+    }
+}
+
+function logoutAdmin() {
+    isAdmin = false;
+    sessionStorage.removeItem('torrescan-admin');
+    document.getElementById('adminSection').classList.add('hidden');
+    document.getElementById('adminSection').classList.remove('flex');
+    document.getElementById('tab-bitacora').classList.add('opacity-60');
+    document.getElementById('tab-bitacora').innerHTML = '<i class="fas fa-book"></i> Bitácora <i class="fas fa-lock text-xs"></i>';
+
+    if (currentTab === 'bitacora') {
+        document.getElementById('bitacoraLocked').classList.remove('hidden');
+        document.getElementById('bitacoraContent').classList.add('hidden');
+    }
+
+    showToast('Sesión cerrada', 'info');
+}
+
+function populateIncidenciaSelects() {
+    const selects = ['incEstudiante', 'histEstudiante'];
+    selects.forEach(id => {
+        const select = document.getElementById(id);
+        if (!select) return;
+
+        const currentVal = select.value;
+        const isAll = id === 'histEstudiante';
+
+        let html = isAll ? '<option value="">Todos los estudiantes</option>' : '<option value="">Seleccionar...</option>';
+
+        estudiantes.forEach(e => {
+            html += `<option value="${e.id}">${e.prefijo} - ${e.apellido}, ${e.nombre}</option>`;
+        });
+
+        select.innerHTML = html;
+        if (currentVal) select.value = currentVal;
+    });
+}
+
+function guardarIncidencia(e) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const userId = parseInt(document.getElementById('incEstudiante').value);
+    const tipo = document.getElementById('incTipo').value;
+    const obs = document.getElementById('incObs').value.trim();
+
+    if (!userId || isNaN(userId)) {
+        showToast('Seleccione un estudiante', 'error');
+        return false;
+    }
+
+    const estudiante = estudiantes.find(est => est.id === userId);
+    if (!estudiante) {
+        showToast('Estudiante no encontrado', 'error');
+        return false;
+    }
+
+    const now = new Date();
+    const fechaStr = now.toISOString().split('T')[0];
+    const incidencia = {
+        userId: userId,
+        nombre: estudiante.nombre + ' ' + estudiante.apellido,
+        prefijo: estudiante.prefijo,
+        tipo: tipo,
+        observaciones: obs,
+        fecha: fechaStr,
+        timestamp: now.toLocaleString('es-ES'),
+        timestamp_ms: now.getTime()
+    };
+
+    console.log('Guardando incidencia:', incidencia);
+
+    try {
+        const incRef = window._ref(window._db, 'incidencias');
+        const newRef = window._push(incRef);
+
+        window._set(newRef, incidencia).then(() => {
+            console.log('Incidencia guardada con key:', newRef.key);
+
+            if (tipo === 'licencia') {
+                const licRef = window._ref(window._db, 'licencias/' + newRef.key);
+                window._set(licRef, {
+                    userId: userId,
+                    nombre: estudiante.nombre + ' ' + estudiante.apellido,
+                    fecha: fechaStr,
+                    timestamp_ms: now.getTime()
+                }).then(() => {
+                    console.log('Licencia guardada');
+                }).catch(err => {
+                    console.error('Error guardando licencia:', err);
+                });
+            }
+
+            document.getElementById('incidenciaForm').reset();
+            showToast('Incidencia guardada correctamente', 'success');
+
+            setTimeout(() => {
+                cargarHistorial();
+                if (currentTab === 'gestion') updateEstudiantesTable();
+                if (currentTab === 'reportes') generateDailyReport();
+            }, 500);
+
+        }).catch(err => {
+            console.error('Error al guardar incidencia:', err);
+            showToast('Error al guardar: ' + err.message, 'error');
+        });
+    } catch (err) {
+        console.error('Error en guardarIncidencia:', err);
+        showToast('Error: ' + err.message, 'error');
+    }
+
+    return false;
+}
+
+function cargarHistorial() {
+    const userId = document.getElementById('histEstudiante').value;
+    const tbody = document.getElementById('historialBody');
+
+    let filtered = incidencias;
+    if (userId) {
+        filtered = incidencias.filter(i => i.userId === parseInt(userId));
+    }
+
+    filtered.sort((a, b) => (b.timestamp_ms || 0) - (a.timestamp_ms || 0));
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">
+            <div class="empty-state-icon inline-flex mb-2">
+                <i class="fas fa-inbox text-torre-500 text-2xl"></i>
+            </div>
+            <p>No hay incidencias registradas</p>
+        </td></tr>`;
+        return;
+    }
+
+    const tipoLabels = {
+        indisciplina: '🚫 Indisciplina',
+        falta_tarea: '📝 Falta de Tarea',
+        no_expuso: '🎤 No Expuso',
+        licencia: '📋 Licencia',
+        uso_celular: '📱 Uso de Celular',
+        destaque: '⭐ Destaque Positivo',
+        participacion: '🙋 Participación Activa'
+    };
+
+    const tipoColors = {
+        indisciplina: 'text-red-600 dark:text-red-400',
+        falta_tarea: 'text-orange-600 dark:text-orange-400',
+        no_expuso: 'text-amber-600 dark:text-amber-400',
+        licencia: 'text-indigo-600 dark:text-indigo-400',
+        uso_celular: 'text-purple-600 dark:text-purple-400',
+        destaque: 'text-green-600 dark:text-green-400',
+        participacion: 'text-blue-600 dark:text-blue-400'
+    };
+
+    tbody.innerHTML = filtered.map(i => `
+        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+            <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${i.timestamp || i.fecha || ''}</td>
+            <td class="px-4 py-3 font-medium text-gray-800 dark:text-white">${i.nombre || ''}</td>
+            <td class="px-4 py-3"><span class="font-semibold ${tipoColors[i.tipo] || ''}">${tipoLabels[i.tipo] || i.tipo}</span></td>
+            <td class="px-4 py-3 text-gray-600 dark:text-gray-300">${i.observaciones || '-'}</td>
+        </tr>
+    `).join('');
+}
+
+// ==================== KIOSK MODE ====================
+let kioskActive = false;
+
+function toggleKioskMode() {
+    kioskActive = !kioskActive;
+    const overlay = document.getElementById('kioskOverlay');
+
+    if (kioskActive) {
+        overlay.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    } else {
+        overlay.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+}
+
+function updateKioskDisplay(nombre, prefijo, tipo, hora, success) {
+    if (!kioskActive) return;
+
+    const kioskNombre = document.getElementById('kioskNombre');
+    const kioskDetalle = document.getElementById('kioskDetalle');
+    const kioskStatus = document.getElementById('kioskStatus');
+
+    if (success) {
+        kioskNombre.textContent = nombre;
+        kioskDetalle.textContent = `${prefijo} • ${tipo}`;
+        kioskStatus.innerHTML = `
+            <span class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></span>
+            <span class="text-green-700">Registro exitoso - ${hora}</span>
+        `;
+        kioskStatus.className = 'inline-flex items-center gap-2 px-6 py-3 rounded-full bg-green-100 text-green-700 font-semibold';
+
+        setTimeout(() => {
+            kioskNombre.textContent = 'Esperando...';
+            kioskDetalle.textContent = 'Acerca tu huella al sensor';
+            kioskStatus.innerHTML = `
+                <span class="w-3 h-3 rounded-full bg-gray-400"></span>
+                Listo para escanear
+            `;
+            kioskStatus.className = 'inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gray-100 text-gray-600 font-semibold';
+        }, 3000);
+    }
+}
+
+// ==================== UI UTILITIES ====================
+function switchTab(tab) {
+    currentTab = tab;
+
+    ['dashboard', 'gestion', 'reportes', 'patrones', 'bitacora'].forEach(t => {
+        document.getElementById('view-' + t).classList.add('hidden');
+        const btn = document.getElementById('tab-' + t);
+        if (btn) {
+            btn.classList.remove('tab-active');
+            if (t !== 'bitacora') {
+                btn.classList.add('text-gray-500', 'dark:text-gray-400');
+            }
+        }
+    });
+
+    document.getElementById('view-' + tab).classList.remove('hidden');
+    const activeBtn = document.getElementById('tab-' + tab);
+    if (activeBtn) {
+        activeBtn.classList.add('tab-active');
+        activeBtn.classList.remove('text-gray-500', 'dark:text-gray-400');
+    }
+
+    if (tab === 'dashboard') updateDashboard();
+    if (tab === 'gestion') updateGestion();
+    if (tab === 'reportes') updateReportes();
+    if (tab === 'patrones') updatePatrones();
+    if (tab === 'bitacora') {
+        if (isAdmin) {
+            document.getElementById('bitacoraLocked').classList.add('hidden');
+            document.getElementById('bitacoraContent').classList.remove('hidden');
+            populateIncidenciaSelects();
+            cargarHistorial();
+        } else {
+            document.getElementById('bitacoraLocked').classList.remove('hidden');
+            document.getElementById('bitacoraContent').classList.add('hidden');
+        }
+    }
+}
+
+function toggleDarkMode() {
+    const html = document.documentElement;
+    const icon = document.getElementById('darkModeIcon');
+
+    if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        icon.className = 'fas fa-moon';
+        localStorage.setItem('torrescan-theme', 'light');
+    } else {
+        html.classList.add('dark');
+        icon.className = 'fas fa-sun';
+        localStorage.setItem('torrescan-theme', 'dark');
+    }
+
+    if (attendanceChartInstance) updateDashboard();
+    if (patronesChartInstance) renderPatronesChart();
+}
+
+function updateClock() {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('es-ES', { hour12: false });
+    document.getElementById('liveClock').textContent = timeStr;
+}
+
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    const icon = document.getElementById('toastIcon');
+    const msg = document.getElementById('toastMessage');
+
+    msg.textContent = message;
+
+    if (type === 'success') {
+        icon.className = 'fas fa-check-circle text-green-400';
+    } else if (type === 'error') {
+        icon.className = 'fas fa-exclamation-circle text-red-400';
+    } else {
+        icon.className = 'fas fa-info-circle text-blue-400';
+    }
+
+    toast.classList.remove('translate-y-20', 'opacity-0');
+
+    setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+    }, 3000);
+}
+
+function viewStudentDetail(userId) {
+    showToast(`Detalle del estudiante ${userId} - Próximamente`, 'info');
+}
+
+function quickLicencia(userId) {
+    if (!isAdmin) return;
+
+    const estudiante = estudiantes.find(e => e.id === userId);
+    if (!estudiante) return;
+
+    const now = new Date();
+    const fechaStr = now.toISOString().split('T')[0];
+
+    const incidencia = {
+        userId: userId,
+        nombre: estudiante.nombre + ' ' + estudiante.apellido,
+        prefijo: estudiante.prefijo,
+        tipo: 'licencia',
+        observaciones: 'Licencia rápida desde gestión',
+        fecha: fechaStr,
+        timestamp: now.toLocaleString('es-ES'),
+        timestamp_ms: now.getTime()
+    };
+
+    const incRef = window._ref(window._db, 'incidencias');
+    const newRef = window._push(incRef);
+
+    window._set(newRef, incidencia).then(() => {
+        const licRef = window._ref(window._db, 'licencias/' + newRef.key);
+        return window._set(licRef, {
+            userId: userId,
+            nombre: estudiante.nombre + ' ' + estudiante.apellido,
+            fecha: fechaStr,
+            timestamp_ms: now.getTime()
+        });
+    }).then(() => {
+        showToast(`Licencia registrada para ${estudiante.apellido}`, 'success');
+        updateEstudiantesTable();
+    }).catch(err => {
+        showToast('Error: ' + err.message, 'error');
+    });
+}
+
+// Handle escape key for modal
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeLoginModal();
+        if (kioskActive) toggleKioskMode();
+    }
+});
+
+// Close modal on overlay click
+document.getElementById('loginModal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('loginModal')) {
+        closeLoginModal();
+    }
+});
+
+// Close search dropdown on outside click
+document.addEventListener('click', (e) => {
+    const searchContainer = document.querySelector('.relative');
+    const dropdown = document.getElementById('searchDropdown');
+    if (dropdown && !searchContainer.contains(e.target)) {
+        dropdown.classList.remove('active');
+    }
+});
+</script>
+
+</body>
+</html>
