@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TorreScan | Asistencia Biométrica</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    :root{--bg:linear-gradient(135deg,#1e3c72,#2a5298,#6b46c1);--card:#fff;--primary:#3b82f6;--success:#10b981;--warning:#f59e0b;--danger:#ef4444}
+    body{background:var(--bg);min-height:100vh;font-family:'Segoe UI',system-ui,sans-serif;color:#1f2937}
+    .glass{background:var(--card);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.15);border:none}
+    .nav-pills .nav-link{color:#fff;opacity:.8;font-weight:600;border-radius:10px}
+    .nav-pills .nav-link.active{background:rgba(255,255,255,.2);opacity:1}
+    .stat{background:#fff;padding:18px;border-radius:12px;text-align:center}
+    .stat-val{font-size:2rem;font-weight:800}
+    .badge-ok{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:20px;font-size:.8rem}
+    .badge-no{background:#fee2e2;color:#991b1b;padding:4px 10px;border-radius:20px;font-size:.8rem}
+    .timeline{border-left:3px solid #e5e7eb;padding-left:18px;margin:12px 0}
+    .timeline::before{content:'';position:absolute;left:-9px;top:8px;width:14px;height:14px;background:#fff;border:3px solid var(--primary);border-radius:50%}
+    #loader{position:fixed;inset:0;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+
+<!-- Loader -->
+<div id="loader"><div class="spinner-border text-primary" style="width:3rem;height:3rem"></div><p class="mt-3">Cargando...</p></div>
+
+<!-- Admin Modal (SOLO PARA BITÁCORA) -->
+<div class="modal fade" id="adminModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass">
+      <div class="modal-header border-0"><h5 class="modal-title"><i class="bi bi-shield-lock text-primary me-2"></i>Acceso Bitácora</h5></div>
+      <div class="modal-body">
+        <p class="small text-muted">Ingresa credenciales de administrador para ver la bitácora de incidencias.</p>
+        <form id="adminForm">
+          <input type="email" id="admEmail" class="form-control mb-2" placeholder="Correo" value="admin@torrescan.edu" required>
+          <input type="password" id="admPass" class="form-control mb-3" placeholder="Contraseña" value="admin123" required>
+          <div id="admError" class="alert alert-danger small d-none">Credenciales incorrectas</div>
+          <button type="submit" class="btn btn-primary w-100">Entrar</button>
+          <button type="button" class="btn btn-link w-100 mt-1" onclick="closeAdminModal()">Cancelar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- App Principal -->
+<div class="container-fluid py-4 px-lg-5 hidden" id="app">
+  
+  <!-- Header -->
+  <div class="glass p-3 mb-4 d-flex justify-content-between align-items-center flex-wrap">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-fingerprint text-primary fs-3"></i>
+      <h4 class="mb-0 fw-bold">TorreScan <span class="badge bg-primary">v2.4</span></h4>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span class="badge bg-success"><i class="bi bi-wifi me-1"></i>En línea</span>
+      <span id="clock" class="fw-medium">--:--:--</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2 justify-content-center flex-wrap">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#dash"><i class="bi bi-speedometer2 me-2"></i>Panel</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#gestion"><i class="bi bi-people me-2"></i>Gestión</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#reportes"><i class="bi bi-bar-chart me-2"></i>Reportes</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#bitacora" onclick="checkBitacora()"><i class="bi bi-journal-bookmark me-2"></i>Bitácora 🔒</button></li>
+  </ul>
+
+  <div class="tab-content">
+    
+    <!-- PANEL -->
+    <div class="tab-pane fade show active" id="dash">
+      <div class="row g-4 mb-4">
+        <div class="col-md-3"><div class="stat"><div class="stat-val text-primary" id="sTotal">0</div><small class="text-muted">Total</small></div></div>
+        <div class="col-md-3"><div class="stat"><div class="stat-val text-success" id="sPresentes">0</div><small class="text-muted">Presentes</small></div></div>
+        <div class="col-md-3"><div class="stat"><div class="stat-val text-warning" id="sIncidencias">0</div><small class="text-muted">Incidencias</small></div></div>
+        <div class="col-md-3"><div class="stat"><div class="stat-val text-danger" id="sAusentes">0</div><small class="text-muted">Ausentes</small></div></div>
+      </div>
+      <div class="glass p-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-bell-fill text-warning me-2"></i>Último Registro</h5>
+        <div class="text-center py-4" id="lastRecord"><p class="text-muted">Esperando datos del ESP32...</p></div>
+      </div>
+    </div>
+
+    <!-- GESTIÓN -->
+    <div class="tab-pane fade" id="gestion">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="glass p-3">
+            <h5 class="mb-3">👨‍🏫 Maestros <span class="badge bg-light text-dark float-end" id="mCount">0</span></h5>
+            <div class="table-responsive"><table class="table table-hover"><thead><tr><th>ID</th><th>Nombre</th><th>Materia</th><th>Estado</th></tr></thead><tbody id="tMaestros"><tr><td colspan="4" class="text-center">Cargando...</td></tr></tbody></table></div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="glass p-3">
+            <h5 class="mb-3">👨‍🎓 Estudiantes <span class="badge bg-light text-dark float-end" id="eCount">0</span></h5>
+            <input type="text" id="searchEst" class="form-control mb-2" placeholder="🔍 Buscar...">
+            <div class="table-responsive"><table class="table table-hover"><thead><tr><th>Carnet</th><th>Nombre</th><th>Tutor</th><th>Estado</th></tr></thead><tbody id="tEstudiantes"><tr><td colspan="4" class="text-center">Cargando...</td></tr></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORTES -->
+    <div class="tab-pane fade" id="reportes">
+      <div class="glass p-3">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4"><h5 class="mb-0">📊 Reporte Diario</h5></div>
+          <div class="col-md-3"><input type="text" id="rSearch" class="form-control" placeholder="Buscar..."></div>
+          <div class="col-md-2"><select id="rFilter" class="form-select"><option value="all">Todos</option><option value="ASISTIO">✅ Presente</option><option value="DENEGADO">❌ Denegado</option></select></div>
+          <div class="col-md-3 text-end"><button class="btn btn-success" onclick="exportCSV()"><i class="bi bi-download me-1"></i>CSV</button></div>
+        </div>
+        <div class="table-responsive"><table class="table table-striped"><thead><tr><th>#</th><th>Prefijo</th><th>Nombre</th><th>Hora</th><th>Estado</th></tr></thead><tbody id="tReport"><tr><td colspan="5" class="text-center">Sin registros</td></tr></tbody></table></div>
+        <div class="d-flex justify-content-around mt-3 text-center"><div><strong class="text-success" id="rP">0</strong><br><small>Presentes</small></div><div><strong class="text-danger" id="rD">0</strong><br><small>Denegados</small></div><div><strong class="text-primary" id="rT">0</strong><br><small>Total</small></div></div>
+      </div>
+    </div>
+
+    <!-- BITÁCORA (PROTEGIDA) -->
+    <div class="tab-pane fade" id="bitacora">
+      <div class="glass p-4 text-center py-5" id="bitacoraLocked">
+        <i class="bi bi-shield-lock fs-1 text-primary mb-3"></i>
+        <h5>🔒 Acceso Restringido</h5>
+        <p class="text-muted">Esta sección requiere credenciales de administrador.</p>
+        <button class="btn btn-primary" onclick="openAdminModal()"><i class="bi bi-unlock me-2"></i>Desbloquear Bitácora</button>
+      </div>
+      <div class="glass p-3 hidden" id="bitacoraUnlocked">
+        <div class="row g-4">
+          <div class="col-md-4">
+            <h6 class="fw-bold mb-3">📝 Nueva Incidencia</h6>
+            <form id="incForm" class="d-flex flex-column gap-2">
+              <select id="incEst" class="form-select" required><option value="">Estudiante...</option></select>
+              <select id="incType" class="form-select" required>
+                <option value="Atraso">🕐 Atraso</option>
+                <option value="Indisciplina">⚠️ Indisciplina</option>
+                <option value="Falta Tarea">📚 Falta Tarea</option>
+                <option value="Licencia">📋 Licencia</option>
+                <option value="Destaque">⭐ Destaque</option>
+              </select>
+              <textarea id="incNotes" class="form-control" rows="2" placeholder="Observaciones..."></textarea>
+              <button type="submit" class="btn btn-warning text-white"><i class="bi bi-save me-2"></i>Guardar</button>
+            </form>
+          </div>
+          <div class="col-md-8">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold mb-0">📜 Historial</h6>
+              <select id="incFilter" class="form-select form-select-sm" style="width:150px"><option value="all">Todos</option><option value="Atraso">Atrasos</option><option value="Indisciplina">Indisciplina</option></select>
+            </div>
+            <div id="timelineBox" style="max-height:400px;overflow-y:auto"><p class="text-muted text-center">Cargando incidencias...</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+// 🔥 TU CONFIG FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyD9zbqKpiB-XWxkPDCxgHEKlZIIEqPdWqw",
+  authDomain: "aristarco-biometric.firebaseapp.com",
+  databaseURL: "https://aristarco-biometric-default-rtdb.firebaseio.com",
+  projectId: "aristarco-biometric",
+  storageBucket: "aristarco-biometric.firebasestorage.app",
+  messagingSenderId: "168157898078",
+  appId: "1:168157898078:web:b87a773d8fea40c252dbcf"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Variables
+let estudiantes = {}, maestros = {}, accesosHoy = {}, incidencias = [];
+let adminModal = new bootstrap.Modal(document.getElementById('adminModal'));
+let bitacoraUnlocked = false;
+
+// ⏰ Reloj
+setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-PE'), 1000);
+
+// 🚀 Cargar directo (sin login general)
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  initApp();
+});
+
+function initApp() {
+  // Escuchar accesos
+  db.ref('accesos').on('value', snap => {
+    accesosHoy = {};
+    const hoy = new Date().toISOString().split('T')[0];
+    snap.forEach(c => { const d=c.val(); if(new Date(d.timestamp||'').toISOString().split('T')[0]===hoy) accesosHoy[c.key]=d; });
+    updateStats(); renderReport();
+  });
+  // Escuchar incidencias (solo para bitácora)
+  db.ref('incidencias').orderByChild('timestamp_ms').on('value', snap => {
+    incidencias = []; snap.forEach(c => incidencias.push({key:c.key,...c.val()}));
+    incidencias.reverse();
+    if(bitacoraUnlocked) renderTimeline();
+    // Contar incidencias de hoy para el dashboard
+    const hoy = new Date().toISOString().split('T')[0];
+    const count = incidencias.filter(i => new Date(i.timestamp_ms||Date.now()).toISOString().split('T')[0]===hoy).length;
+    document.getElementById('sIncidencias').textContent = count;
+  });
+  loadMockData();
+}
+
+// 💾 Datos mock para UI (reemplazar con Firebase real si tienes /usuarios)
+function loadMockData() {
+  estudiantes = {"E001":{nombre:"Juan",apellido:"Pérez",carnet:"2024001",tutor:"María Pérez"},"E002":{nombre:"Ana",apellido:"López",carnet:"2024002",tutor:"Carlos López"}};
+  maestros = {"M01":{nombre:"Prof. García",materia:"Matemáticas"},"M02":{nombre:"Prof. Ruiz",materia:"Historia"}};
+  renderGestion();
+  // Llenar dropdown de incidencias
+  const sel = document.getElementById('incEst');
+  sel.innerHTML = '<option value="">Seleccionar...</option>' + Object.values(estudiantes).map(e=>`<option value="${e.carnet}">${e.apellido}, ${e.nombre}</option>`).join('');
+}
+
+// 📊 Stats
+function updateStats() {
+  const regs = Object.values(accesosHoy);
+  document.getElementById('sPresentes').textContent = regs.filter(r=>r.estado==='ASISTIO').length;
+  document.getElementById('sAusentes').textContent = regs.filter(r=>r.estado==='DENEGADO').length;
+  document.getElementById('sTotal').textContent = Object.keys(estudiantes).length + Object.keys(maestros).length;
+  
+  // Último registro
+  const last = regs.sort((a,b)=>(b.timestamp_ms||0)-(a.timestamp_ms||0))[0];
+  const box = document.getElementById('lastRecord');
+  if(last) box.innerHTML = `<h5>${last.nombre} ${last.apellido}</h5><span class="badge ${last.estado==='ASISTIO'?'bg-success':'bg-danger'}">${last.estado}</span><br><small class="text-muted">${new Date(last.timestamp).toLocaleTimeString('es-PE')}</small>`;
+  else box.innerHTML = '<p class="text-muted">Esperando registros...</p>';
+}
+
+// 👥 Gestión
+function renderGestion() {
+  document.getElementById('mCount').textContent = Object.keys(maestros).length;
+  document.getElementById('eCount').textContent = Object.keys(estudiantes).length;
+  document.getElementById('tMaestros').innerHTML = Object.entries(maestros).map(([id,m])=>`<tr><td>${id}</td><td>${m.nombre}</td><td>${m.materia}</td><td><span class="badge-ok">--</span></td></tr>`).join('');
+  renderEstudiantes();
+}
+function renderEstudiantes() {
+  const term = document.getElementById('searchEst').value.toLowerCase();
+  const list = Object.values(estudiantes).filter(e=>e.nombre.toLowerCase().includes(term)||e.apellido.toLowerCase().includes(term)||e.carnet.includes(term));
+  document.getElementById('tEstudiantes').innerHTML = list.length?list.map(e=>`<tr><td>${e.carnet}</td><td>${e.nombre} ${e.apellido}</td><td>${e.tutor}</td><td><span class="badge-ok">Ausente</span></td></tr>`).join(''):'<tr><td colspan="4" class="text-center">No encontrados</td></tr>';
+}
+
+// 📋 Reportes
+function renderReport() {
+  const term = document.getElementById('rSearch').value.toLowerCase();
+  const filter = document.getElementById('rFilter').value;
+  const list = Object.values(accesosHoy).filter(r=>(filter==='all'||r.estado===filter)&&((r.nombre||'').toLowerCase().includes(term)||(r.carnet||r.prefijo||'').toLowerCase().includes(term))).sort((a,b)=>(b.timestamp_ms||0)-(a.timestamp_ms||0));
+  const tb = document.getElementById('tReport');
+  if(!list.length){tb.innerHTML='<tr><td colspan="5" class="text-center">Sin registros</td></tr>';return;}
+  tb.innerHTML = list.map((r,i)=>`<tr><td>${i+1}</td><td>${r.prefijo||'-'}</td><td>${r.nombre} ${r.apellido}</td><td>${new Date(r.timestamp).toLocaleTimeString('es-PE')}</td><td><span class="${r.estado==='ASISTIO'?'badge-ok':'badge-no'}">${r.estado}</span></td></tr>`).join('');
+  document.getElementById('rP').textContent = list.filter(r=>r.estado==='ASISTIO').length;
+  document.getElementById('rD').textContent = list.filter(r=>r.estado==='DENEGADO').length;
+  document.getElementById('rT').textContent = list.length;
+}
+
+// 🔐 BITÁCORA - Lógica de protección simple
+function checkBitacora() {
+  if(bitacoraUnlocked) return; // Ya desbloqueada
+  // Si no, mostrar modal de admin
+  openAdminModal();
+  // Prevenir cambio de tab hasta autenticar
+  setTimeout(() => { if(!bitacoraUnlocked) document.querySelector('[data-bs-target="#dash"]').click(); }, 100);
+}
+function openAdminModal() { adminModal.show(); }
+function closeAdminModal() { adminModal.hide(); document.getElementById('admError').classList.add('d-none'); }
+
+document.getElementById('adminForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const email = document.getElementById('admEmail').value.trim();
+  const pass = document.getElementById('admPass').value.trim();
+  // 🔑 VALIDACIÓN SIMPLE (solo frontend - para producción usar Firebase Auth)
+  if(email === 'admin@torrescan.edu' && pass === 'admin123') {
+    bitacoraUnlocked = true;
+    closeAdminModal();
+    document.getElementById('bitacoraLocked').classList.add('hidden');
+    document.getElementById('bitacoraUnlocked').classList.remove('hidden');
+    renderTimeline();
+    alert('✅ Acceso concedido');
+  } else {
+    document.getElementById('admError').classList.remove('d-none');
+  }
+});
+
+function renderTimeline() {
+  const filter = document.getElementById('incFilter').value;
+  const box = document.getElementById('timelineBox');
+  let list = incidencias;
+  if(filter!=='all') list = list.filter(i=>i.tipo===filter);
+  if(!list.length){box.innerHTML='<p class="text-muted text-center">Sin incidencias</p>';return;}
+  const icons = {Atraso:'🕐',Indisciplina:'⚠️','Falta Tarea':'📚',Licencia:'📋',Destaque:'⭐'};
+  box.innerHTML = list.map(i=>{
+    const est = Object.values(estudiantes).find(e=>e.carnet===i.carnet)||{apellido:'?',nombre:''};
+    const d = new Date(i.timestamp_ms||Date.now());
+    return `<div class="timeline position-relative"><div class="bg-light rounded p-3"><div class="d-flex justify-content-between"><strong>${icons[i.tipo]||''} ${i.tipo}</strong><small class="text-muted">${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}</small></div><div class="mt-1"><strong>${est.apellido}, ${est.nombre}</strong> <small class="text-muted">(${i.carnet})</small></div><p class="mb-0 small text-secondary">${i.observaciones||'-'}</p></div></div>`;
+  }).join('');
+}
+
+// Guardar incidencia
+document.getElementById('incForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if(!bitacoraUnlocked) return alert('🔒 Acceso denegado');
+  const carnet = document.getElementById('incEst').value;
+  const tipo = document.getElementById('incType').value;
+  const obs = document.getElementById('incNotes').value;
+  if(!carnet) return alert('Selecciona estudiante');
+  db.ref('incidencias').push({carnet,tipo,observaciones:obs,timestamp:new Date().toISOString(),timestamp_ms:Date.now(),registrado_por:'Web'}).then(()=>{
+    document.getElementById('incNotes').value=''; alert('✅ Guardado');
+  }).catch(err=>alert('❌ '+err.message));
+});
+
+// Listeners UI
+document.getElementById('searchEst').addEventListener('input', renderEstudiantes);
+document.getElementById('rSearch').addEventListener('input', renderReport);
+document.getElementById('rFilter').addEventListener('change', renderReport);
+document.getElementById('incFilter').addEventListener('change', ()=>{if(bitacoraUnlocked)renderTimeline();});
+
+// Exportar CSV
+function exportCSV(){
+  let rows=[['Fecha','Hora','Nombre','Carnet','Estado']];
+  Object.values(accesosHoy).forEach(r=>rows.push([new Date(r.timestamp).toLocaleDateString('es-PE'),new Date(r.timestamp).toLocaleTimeString('es-PE'),r.nombre+' '+r.apellido,r.carnet||r.prefijo,r.estado]));
+  const csv=rows.map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`reporte_${new Date().toISOString().split('T')[0]}.csv`;a.click();
+}
+</script>
+</body>
+</html>
